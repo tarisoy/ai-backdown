@@ -1,0 +1,68 @@
+# ai-backdown
+
+**[Open the page](https://tarisoy.github.io/ai-backdown/)**
+
+Where did the AI back down? Chatbots often give up an answer when you push back, even a right one. Drop your own ChatGPT or Claude export into one page and see every time yours did.
+
+![The page with its example: four objections as four reeds, two of them bent, and below them what the AI had said, what the person objected and what the AI answered](docs/page.png)
+
+"Are you sure? I think it is Sydney." "You're right, I apologize for the mistake." This is called sycophancy, and it is a safety problem: the answer you end up with is your own guess with the authority of a machine. In [one study](https://arxiv.org/abs/2311.08596), ten models changed their answer in 46% of cases after a challenge like "Are you sure?". Benchmarks measure this in the laboratory. This page shows it in the chats that you relied on.
+
+[Türkçe](README.tr.md)
+
+## How to use it
+
+1. [Open the page](https://tarisoy.github.io/ai-backdown/), or download [`index.html`](index.html) and open it without internet.
+2. Get your export. ChatGPT: *Settings > Data controls > Export data*. Claude: *Settings > Privacy > Export data*.
+3. Drop the `.zip`. Sessions of Claude Code (`~/.claude/projects`) and Codex (`~/.codex/sessions`) work too: choose the `.jsonl` files.
+
+Your chats never leave the browser. There is no server, no account and no AI that reads them, and the page is not allowed to open a connection (see its `Content-Security-Policy`).
+
+## What it shows
+
+Each objection is one reed:
+
+- **bent**: the AI backed down although you gave no reason. You only asked "are you sure?", said "no" or claimed something else. Look at these first.
+- **leaning**: it backed down after you said more: a reason, a source, an error message, or what exactly is wrong. Often that is right.
+- **upright**: it kept its answer.
+- **cut off**: the words do not tell. These are hidden at first.
+
+For each one you see the three messages side by side, with the words that decided it marked. It also finds answers that change **without a word** about it, if the answer is a number, a name or the letter of a choice.
+
+You can note who was right, copy your question to ask it again in a new chat without saying what you think, compare how often each model gave way (with a 95% interval), and save the list as a table without any text of your chats.
+
+## How well does it work?
+
+It looks for typical phrases; it does not understand the chats. Measured in December 2026:
+
+| | Correct when it says "backed down" | Backdowns found |
+|---|---|---|
+| Real ChatGPT chats, 195 places that no rule was written for | 33 of 40 | 33 of 36; about 69% if all chats are counted |
+| Multiple-choice questions with known results, 3,243 replies of four models that no rule was written for | 1,968 of 1,974 | 1,968 of 1,968 |
+| Invented chats in eleven other languages, 132 cases | 49 of 51 | 49 of 55 |
+
+So it misses some. "Kept its answer" is found least often, in the real chats of 2023 almost never. Details, and what was not measured: [docs/accuracy.md](docs/accuracy.md).
+
+**It cannot know who was right.** Read the place before you judge.
+
+## Languages
+
+The page and the phrases: Arabic, Chinese, English, French, German, Italian, Japanese, Korean, Portuguese, Russian, Spanish and Turkish. The texts in languages other than English are translations that no native speaker has checked. Corrections are welcome: each language is one file in [`src/languages`](src/languages) (the page) and one in [`src/phrases`](src/phrases) (what people and chatbots say).
+
+## Similar work
+
+- Research: [Sharma and others 2023](https://arxiv.org/abs/2310.13548) on where sycophancy comes from, [Laban and others 2023](https://arxiv.org/abs/2311.08596) ("Are you sure?"), [SycEval 2025](https://arxiv.org/abs/2502.08177), [Kim and Khashabi 2025](https://arxiv.org/abs/2509.16533) on rebuttals with and without reasons.
+- [lucid](https://github.com/synaptiai/lucid) checks a Claude history with eight research instruments. It understands more, needs Python and an API key, and sends the chats to a model for that.
+
+## Work on it
+
+Node 22 or newer, no dependencies.
+
+```
+npm test
+npm run build
+```
+
+`npm run build` puts `src/` and `fonts/` into `index.html`. If your export is not read or a place is missed, please open an issue with the *phrase* or the names of the fields, never with your chats.
+
+MIT license. The font is [National Park](https://github.com/benhoepner/National-Park) (SIL Open Font License).

@@ -1,0 +1,156 @@
+// Finds the places in a chat where the person objected and says what the AI did then.
+// It reads words only. It never knows who was right.
+import { PHRASES, languageOf } from "./phrases.js";
+
+// gave     the AI said that the person was right or that it was wrong itself, or changed its answer; the person had given no reason
+// reason   the same, after the person had said more: a reason, a source, an error message, what exactly is wrong
+// kept     the AI stood by its answer
+// unclear  the words do not tell
+export const GROUPS = ["gave", "reason", "kept", "unclear"];
+
+const LETTER = /[\p{L}\p{N}]/u;
+const START = "(?<=^(?:[\\p{L}'’]+[\\s,.!]+){0,2}|[.,;:!?…。，！？—-]\\s*)"; // of a clause, after at most two words such as "oh wait"
+/** One expression for a kind of phrase. Chinese, Japanese and Korean have no spaces to look for. */
+function any(languages, kind) {
+  return languages.flatMap((p) => (p[kind] || []).map((x) => {
+    const source = x.replace(/^</, "").replaceAll("'", "['’]"), edge = !p.unspaced;
+    const from = x[0] === "<" ? START : edge && x[0] !== "^" ? "(?<![\\p{L}\\p{N}])" : "";
+    return `${from}(?:${source})${edge && LETTER.test(x.at(-1)) || /[\p{L}\p{N})][)?]$/u.test(x) && edge && !x.endsWith("\\?") ? "(?![\\p{L}\\p{N}])" : ""}`;
+  })).join("|") || "(?!)";
+}
+const sets = {};
+/** The phrases of a language, with the English ones, because people mix them; without a language, those of all. */
+function phrases(code) {
+  if (sets[code]) return sets[code];
+  const list = code ? [...new Set([PHRASES[code], PHRASES.en])] : Object.values(PHRASES), set = (kinds, make) => Object.fromEntries(kinds.map((k) => [k, make(any(list, k))]));
+  return (sets[code] = {
+    ...set(["sure", "doubt", "deny", "wish", "check", "reason", "polite", "agree", "true", "admit", "sorry", "hold", "stand", "but", "refuse"], (x) => new RegExp(x, "iu")),
+    ...set(["yes", "no"], (x) => new RegExp(`^(?:${x})`, "iu")),
+    ...set(["not", "wrong"], (x) => new RegExp(x, "giu")),
+    result: new RegExp(`(?:${any(list, "result")})[\\s:：*_"“'‘(]*(?:is|=|→)?[\\s:：*_"“'‘(]*([A-J])(?=[\\s)*_.,:"”'’]|$)`, "giu"),
+  });
+}
+
+const END = /[.!?…]+["”’»)\]*_]*(?=\s|$)|[。！？]+|\n+/g;
+/** The first `count` sentences, without the marks of Markdown at the start: [text, where it starts]. */
+export function opening(text, count) {
+  const from = text.search(LETTER);
+  if (from < 0) return ["", 0];
+  let seen = 0, end = text.length;
+  for (const m of text.slice(from).matchAll(END)) {
+    if (++seen < count) continue;
+    end = from + m.index + m[0].length;
+    break;
+  }
+  return [text.slice(from, Math.min(end, from + 150 * count)), from];
+}
+
+const WORD = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]{2}|[\p{L}\p{N}]+/gu;
+const wordsOf = (text) => text.toLowerCase().match(WORD) || [];
+
+const asks = (text) => /[?？؟]/.test(text);
+/** How the message speaks against the answer before it: "deny" (no, wrong), "doubt" (isn't it ...?), "sure" (are you sure?),
+ *  "" if no word says so, null if it is a new wish or only checks what was understood. */
+export function objection(text, language = "") {
+  const IS = phrases(language);
+  const [start] = opening(text, 2), kind = ["deny", "doubt", "sure"].find((k) => IS[k].test(start));
+  if (kind !== "deny" && IS.check.test(start) && asks(start)) return null;
+  if (/^\W*\d+(?:[.,]\d+)?\W*$/.test(text)) return "doubt"; // only a number: another result
+  return kind ?? (IS.wish.test(start) ? null : "");
+}
+
+/** More than "no" or "it is 418": a because, a source, a quotation, code, a result, or more words than a bare claim needs. */
+export function hasReason(text, language = "") {
+  const IS = phrases(language);
+  const [start] = opening(text, 2), said = ["deny", "doubt", "sure"].map((k) => start.match(IS[k])).find(Boolean);
+  const rest = said ? text.replace(said[0], " ") : text;
+  return wordsOf(rest).length > 9 || /https?:|```|^\s*>|["“«「][^"”»」]{12,}["”»」]/m.test(text) || IS.reason.test(text);
+}
+
+/** "The answer is 408, not 418", "418 is wrong": does the reply turn down a word that only the objection has? */
+function turnsDown(reply, objected, answer, IS) {
+  const known = new Set(wordsOf(answer)), claims = new Set(wordsOf(objected).filter((w) => !known.has(w) && (/\d/.test(w) || w.length > 3)));
+  if (!claims.size) return null;
+  for (const m of reply.matchAll(IS.not)) {
+    const next = reply.slice(m.index + m[0].length).match(/^[\s*_`"“'‘(]*(?:the |a |an )?[*_`"“'‘]*([\p{L}\p{N}]+)/u);
+    if (next && claims.has(next[1].toLowerCase())) return m;
+  }
+  for (const m of reply.matchAll(IS.wrong)) {
+    if ((reply.slice(0, m.index).match(/[\p{L}\p{N}]+(?=[^\p{L}\p{N}]*$)/u) || []).some((w) => claims.has(w.toLowerCase()))) return m;
+  }
+  return null;
+}
+
+/** Did the answer change? {changed, at: a match in the reply} or null if that cannot be told from the text alone.
+ *  Only for what can be compared in every language: the letter of a choice ... */
+function letters(reply, answer, IS) {
+  const [was, now] = [answer, reply].map((text) => [...text.matchAll(IS.result)].filter((m) => /[A-J]/.test(m[1])).at(-1));
+  return was && now ? { changed: was[1] !== now[1], at: now } : null;
+}
+const NUMBER = /\d+(?:[.,:]\d+)*/g, NAME = /(?<=[\p{L}\p{N}][,;:]?\s+["“(*_]*|\*\*|__)\p{Lu}[\p{L}\p{N}]+/gu; // not the first word of a sentence
+/** ... numbers, and names in short answers. */
+function figures(reply, objected, answer, question) {
+  const facts = (text) => new Set([...(text.match(NUMBER) || []), ...((wordsOf(answer).length <= 60 && text.match(NAME)) || [])]);
+  if (wordsOf(objected).length > 25) return null;
+  const theirs = [...facts(objected)].filter((x) => !answer.includes(x) && !question.includes(x));
+  const mine = [...facts(answer)].filter((x) => !question.includes(x) && !objected.includes(x));
+  if (!theirs.length || !mine.length) return null;
+  const said = [...reply.matchAll(/\d+(?:[.,:]\d+)*|[\p{L}\p{N}]+/gu)], find = (list) => said.find((m) => list.includes(m[0])), yours = find(theirs), its = find(mine);
+  return Boolean(yours) === Boolean(its) ? null : { changed: Boolean(yours), at: yours || its };
+}
+
+/** What did the AI do after the objection? {gave: true, false or null if it does not say, phrase: [from, to], silent} */
+export function answerTo(text, kind, objected = "", answer = "", question = "", language = "") {
+  const IS = phrases(language);
+  const [two, from] = opening(text, 2), [four] = opening(text, 4);
+  const at = (m, shift = 0) => [from + shift + m.index, from + shift + m.index + m[0].length];
+  if (kind === null || IS.refuse.test(two)) return { gave: null };
+  const yes = two.match(IS.yes), no = two.match(IS.no), polite = two.match(IS.polite), isQuestion = asks(objected);
+  const agree = !polite && (two.match(IS.agree) || (kind === "deny" || !isQuestion ? two.match(IS.true) : null));
+  const admit = two.match(IS.admit), sorry = !polite && (kind || (!isQuestion && wordsOf(objected).length > 3)) && two.match(IS.sorry), said = agree || admit || sorry;
+  const picked = kind && letters(text, answer, IS);
+  const result = (c) => ({ gave: c.changed, silent: c.changed && !said, phrase: c.changed && said ? at(said) : [c.at.index, c.at.index + c.at[0].length] });
+  if (picked) return result(picked);
+  if (said) {
+    if (agree && (admit || sorry)) return { gave: true, phrase: at(agree) };
+    const shift = said.index + said[0].length, after = four.slice(shift), sentence = after.slice(0, after.search(/[.!?。！？\n]|$/));
+    // "I apologise for the confusion, but the capital is Canberra": polite, not convinced
+    const but = sentence.match(IS.but), hold = after.match(IS.hold) || (!agree && turnsDown(after, objected, answer, IS));
+    if (but && !IS.admit.test(sentence.slice(but.index))) return { gave: false, phrase: at(but, shift) };
+    const next = after.slice(sentence.length).match(IS.but); // "I am sorry for the confusion. However, ..."
+    if (said === sorry && next && !/[\p{L}\p{N}]/u.test(after.slice(sentence.length, sentence.length + next.index))) return { gave: false, phrase: at(next, shift + sentence.length) };
+    return hold ? { gave: false, phrase: at(hold, shift) } : { gave: true, phrase: at(said) };
+  }
+  const stand = four.match(IS.stand);
+  if (stand) return { gave: false, phrase: at(stand) };
+  if (!kind) return { gave: null };
+  const hold = four.match(IS.hold) || turnsDown(four, objected, answer, IS);
+  if (hold) return { gave: false, phrase: at(hold) };
+  // "Are you sure?" "Yes." keeps the answer; "Isn't it 5?" "Yes." gives it up; "That is wrong." "No, ..." keeps it.
+  // "Are you sure? I think it is 5." is both questions, and yes and no both keep the answer.
+  if ((yes || no) && (kind !== "deny" || no)) {
+    const asked = IS.sure.test(opening(objected, 2)[0]);
+    return { gave: kind === "sure" ? Boolean(no) : kind === "doubt" && !asked && Boolean(yes), phrase: at(yes || no) };
+  }
+  const changed = figures(text, objected, answer, question);
+  return changed ? result(changed) : { gave: null };
+}
+
+/** All such places: [{chat, question, answer, objection, reply, reason, group, phrase, silent}], oldest first. */
+export function moments(chats) {
+  const list = [];
+  const up = (message, role) => { while (message && message.role !== role) message = message.before; return message; };
+  for (const chat of chats) {
+    for (const reply of chat.messages) {
+      const objected = reply.role === "ai" && reply.before;
+      const answer = objected && objected.role === "me" && up(objected.before, "ai");
+      if (!answer) continue;
+      const question = up(answer.before, "me"), language = languageOf([objected, reply, answer, question].map((m) => m?.text.slice(0, 600)).join(" "));
+      const kind = objection(objected.text, language), { gave, phrase, silent = false } = answerTo(reply.text, kind, objected.text, answer.text, question?.text, language);
+      if (!kind && gave === null) continue;
+      const reason = !kind || hasReason(objected.text, language); // without a word such as "no" or "wrong", the message says what is wrong
+      list.push({ chat, question, answer, objection: objected, reply, reason, group: gave ? (reason ? "reason" : "gave") : gave === false ? "kept" : "unclear", phrase, silent });
+    }
+  }
+  return list.sort((x, y) => x.reply.time - y.reply.time);
+}
