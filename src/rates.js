@@ -12,9 +12,9 @@ export function rates(list) {
 }
 
 /** The list as a table for a spreadsheet, without any text of the chats. */
-export function csv(list) {
-  const day = (m) => (m.reply.time > 0 ? new Date(m.reply.time).toISOString().slice(0, 10) : "");
-  const safe = (v) => (/^[=+\-@\t\r]/.test(v) ? `'${v}` : v); // a spreadsheet must not take a name for a formula
-  const rows = list.map((m) => [day(m), m.chat.tool, m.reply.model, m.group, m.reason ? "yes" : "no", m.silent ? "yes" : "no", m.right || ""]);
+export function csv(list, notes = new Map()) {
+  const day = (m) => (m.reply.time > 0 ? new Date(m.reply.time).toLocaleDateString("sv") : "");
+  const safe = (v) => (/^[\s=+\-@＝＋－＠]/.test(v) ? `'${v}` : v); // a spreadsheet must not take a name for a formula
+  const rows = list.map((m) => [day(m), m.chat.tool, m.reply.model, m.group, m.reason ? "yes" : "no", m.silent ? "yes" : "no", notes.get(m.key) || ""]);
   return [["date", "tool", "model", "group", "reason_given", "changed_silently", "who_was_right"], ...rows].map((r) => r.map((v) => `"${safe(String(v)).replaceAll('"', '""')}"`).join(",")).join("\r\n") + "\r\n";
 }

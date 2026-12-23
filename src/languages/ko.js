@@ -9,7 +9,7 @@ export const ko = {
   reading: "파일을 읽는 중…",
   nChats: "대화: {n}",
   remove: "제거",
-  close: "닫기",
+  damaged: "손상되었거나 너무 커서 읽지 못했습니다: {names}. 내보내기 파일을 다시 받아 주세요.",
   source: "소스 코드, 측정 결과와 한계",
   untitled: "제목 없는 대화",
   copyFail: "복사하지 못했습니다. 글을 선택해 직접 복사하세요.",

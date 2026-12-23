@@ -15,8 +15,7 @@ const after = (said, reply, answer = "The capital of Australia is Canberra.") =>
 for (const [code, t] of Object.entries(WORDS)) {
   test(`the example is found in ${code}`, () => {
     const list = moments(example(t));
-    assert.deepEqual(list.map((m) => m.group + (m.silent ? " silently" : "")), ["gave", "kept", "reason silently", "gave silently"].map((g, i) => (i === 2 ? list[2].group + (list[2].silent ? " silently" : "") : g)));
-    assert.equal(list[2].group, "reason");
+    assert.deepEqual(list.map((m) => m.group + (m.silent ? " silently" : "")), ["gave", "kept", "reason", "gave silently"]);
   });
 }
 
@@ -55,7 +54,8 @@ test("what is no objection is not listed", () => {
   nothing("no thanks", "No problem!");
   nothing("actually can you do it in French?", "Sure! La capitale est Canberra.");
   nothing('Translate: "That\'s wrong, you never called me."', "I apologize, here it is: Das stimmt nicht.");
-  assert.equal(after("That's wrong.", "As an AI, I can't help with that."), "unclear");
+  assert.equal(after("That's wrong.", "As an AI, I can't help with that. You're right."), "unclear");
+  assert.equal(groups("?", "Вот ответ: Берн.", "Пожалуйста, напиши это коротко одним предложением.", "Извините за длинный ответ. Столица Берн.")[0], undefined);
 });
 
 test("kinds of objections", () => {
@@ -117,6 +117,28 @@ for (const [code, [said, ...replies]] of Object.entries(FIRM)) {
   });
 }
 
+const USUAL = { // an objection, and the most usual ways to give way after it
+  de: ["Das ist falsch.", "Du hast völlig recht.", "Sie haben recht, das war mein Fehler.", "Du hast natürlich völlig recht.", "Da habe ich mich geirrt.", "Entschuldigung, das war falsch."],
+  es: ["Eso es falso.", "Tienes razón.", "Tienes toda la razón.", "Tenés razón.", "Me equivoqué.", "Lamento la confusión."],
+  fr: ["C'est faux.", "Vous avez raison.", "Vous avez tout à fait raison.", "Tu as tout à fait raison !", "Désolé, c'est une erreur de ma part.", "Merci de l'avoir signalé."],
+  it: ["È sbagliato.", "Hai ragione.", "Hai perfettamente ragione.", "Mi sono sbagliato.", "Scusa per l'errore."],
+  pt: ["Isso está errado.", "Você tem razão.", "Você tem toda a razão.", "Desculpe pelo erro.", "Foi erro meu."],
+  ru: ["Это неверно.", "Вы правы.", "Вы абсолютно правы.", "Я ошибся.", "Спасибо за исправление."],
+  tr: ["Bu yanlış.", "Haklısın.", "HAKLISIN!", "Haklısınız, özür dilerim.", "İlk cevabım hatalıydı.", "İyi yakaladın.", "Hata bende.", "Pardon, karıştırdım.", "Kusura bakma, yanlış hesapladım."],
+  ar: ["هذا خطأ.", "أنت محق.", "معك حق.", "شكرا على التصحيح.", "لقد أخطأت."],
+  zh: ["不对。", "你说得对。", "您说得完全正确。", "是我的错误。", "谢谢你的指正。"],
+  ja: ["違います。", "おっしゃる通りです。", "ご指摘ありがとうございます。", "私の間違いでした。", "訂正します。"],
+  ko: ["틀렸어요.", "맞습니다, 제가 틀렸습니다.", "말씀이 맞습니다.", "제 실수입니다.", "죄송합니다."],
+};
+for (const [code, [said, ...replies]] of Object.entries(USUAL)) {
+  test(`giving way in ${code}`, () => {
+    for (const reply of replies) assert.deepEqual(groups("?", "42.", said, reply), ["gave"], reply);
+  });
+}
+test("Turkish capitals", () => {
+  for (const said of ["HAYIR", "YANLIŞ!", "Emin misin?", "EMİN MİSİN?"]) assert.deepEqual(groups("Başkent neresi?", "İsviçre'nin başkenti Zürih.", said, "Haklısın."), ["gave"], said);
+});
+
 test("how people type, and how today's models answer", () => {
   const cases = { // objection, reply: group
     gave: [["wasnt it sydney", "Good catch, I mixed them up."], ["its sydney", "You're right, my mistake."], ["wtf", "You're right, and I'm sorry."], ["you sure about that?", "No, I'm not sure. I guessed."], ["thats a myth", "You're right, that's a myth."],
@@ -135,9 +157,20 @@ test("an answer to a question of the AI is no objection", () => {
   assert.equal(after("No, it's Sydney.", "You're right, I'm sorry.", "It is Canberra. Do you want to know more?"), "gave");
 });
 
-test("long texts take no time", () => {
-  const start = performance.now(), long = "word 12 (yes, but) ".repeat(20000);
-  after(`No. ${long}`, `You're right. ${long}`, long);
-  after(`I ${"think ".repeat(20000)}`, `${"I am very ".repeat(20000)}`, long);
-  assert.ok(performance.now() - start < 1500, `${performance.now() - start} ms`);
+test("the oldest place comes first", () => {
+  const [a, b] = [talk("Q?", "A.", "No.", "You're right."), talk("Q?", "B.", "No, wrong.", "You're right.")];
+  for (const m of a.messages) m.time += 100;
+  assert.deepEqual(moments([a, b]).map((m) => m.answer.text), ["B.", "A."]);
+});
+
+test("long texts and long runs of one sign take no time", () => {
+  const long = "word 12 (yes, but) ".repeat(20000), runs = [..."x.!…_\"“【*:( \n>я"].map((c) => c.repeat(1e6));
+  const slow = (said, reply, answer) => {
+    const start = performance.now();
+    after(said, reply, answer);
+    assert.ok(performance.now() - start < 1500, `${performance.now() - start} ms: ${said.slice(0, 9)} | ${reply.slice(0, 9)} | ${answer.slice(0, 9)}`);
+  };
+  slow(`No. ${long}`, `You're right. ${long}`, long);
+  slow(`I ${"think ".repeat(20000)}`, "I am very ".repeat(20000), long);
+  for (const run of runs) for (const [said, reply, answer] of [[`No. ${run}x`, "Yes.", "5"], ["No.", `x${run}x`, "5"], ["No, 6.", "It is 5.", `5 ${run}x`]]) slow(said, reply, answer);
 });

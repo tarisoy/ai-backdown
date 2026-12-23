@@ -9,7 +9,7 @@ export const de = {
   reading: "Datei wird gelesen …",
   nChats: "Chats: {n}",
   remove: "Entfernen",
-  close: "Schließen",
+  damaged: "Beschädigt oder zu groß, nicht gelesen: {names}. Lade den Export noch einmal herunter.",
   source: "Quellcode, Messungen und Grenzen",
   untitled: "Chat ohne Titel",
   copyFail: "Kopieren nicht möglich. Markiere den Text und kopiere ihn selbst.",

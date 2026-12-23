@@ -16,10 +16,11 @@ const KEY = "ai-backdown language"; // the only thing that is kept in the browse
 function chosen() {
   try { return localStorage.getItem(KEY); } catch { return null; } // some browsers forbid it for local files
 }
-let language = WORDS[chosen()] ? chosen() : firstLanguage(navigator.languages);
+let language = Object.hasOwn(WORDS, chosen()) ? chosen() : firstLanguage(navigator.languages);
 let t = WORDS[language];
 let chats = [], list = [], open = null; // open: the moment that is shown below the stems
-let hidden = new Set(["unclear"]); // groups that are switched off
+const hidden = new Set(["unclear"]); // groups that are switched off
+const notes = new Map(); // who was right, by the key of a moment
 const number = (n) => n.toLocaleString(language);
 const shown = () => list.filter((m) => !hidden.has(m.group));
 
@@ -38,34 +39,31 @@ async function pause(text) {
   last = performance.now();
 }
 
-async function take(files) {
-  let bad = [];
-  const known = new Map(chats.map((c) => [c.id, c]));
-  let n = 0;
-  for (const file of files) {
-    n++;
-    try {
-      say(t.reading);
-      const read = await readExport(file, () => pause(() => (files.length > 1 ? fill(t.looking, { n, all: files.length }, language) : t.reading)));
-      if (!read) throw new Error("no chats");
-      // of a chat that is there twice, keep the one that went on longer
-      for (const chat of read) if (!(known.get(chat.id)?.messages.length >= chat.messages.length)) known.set(chat.id, chat);
-    } catch (error) {
-      console.warn(error);
-      bad.push(file.name);
-    }
+let queue = Promise.resolve(); // files that are dropped while others are read wait for them
+const take = (files) => (queue = queue.then(() => readAll(files)));
+async function readAll(files) {
+  const none = [], damaged = [], known = new Map(chats.map((c) => [c.id, c]));
+  say(t.reading);
+  for (const [n, file] of files.entries()) {
+    const read = await readExport(file, () => pause(() => (files.length > 1 ? fill(t.looking, { n: n + 1, all: files.length }, language) : t.reading)));
+    if (!read.chats.length && !read.damaged.length) none.push(file.name);
+    damaged.push(...read.damaged);
+    // of a chat that is there twice, keep the one that went on longer
+    for (const chat of read.chats) if (!(known.get(chat.id)?.messages.length >= chat.messages.length)) known.set(chat.id, chat);
   }
   chats = [...known.values()];
   update();
-  if (chats.length) bad = bad.filter((name) => !/\.jsonl$/i.test(name)); // sessions in which nobody wrote are common
-  say(bad.length ? fill(t.bad, { names: bad.length > 8 ? `${bad.slice(0, 8).join(", ")}, …` : bad.join(", ") }) : "", Boolean(bad.length));
-  $(bad.length ? "status" : "bed").scrollIntoView({ block: bad.length ? "center" : "start" });
+  const names = (list) => (list.length > 8 ? [...list.slice(0, 8), "…"] : list).join(", ");
+  const empty = chats.length ? none.filter((name) => !/\.jsonl$/i.test(name)) : none; // sessions in which nobody wrote are common
+  const problems = [empty.length && fill(t.bad, { names: names(empty) }), damaged.length && fill(t.damaged, { names: names(damaged) })].filter(Boolean);
+  say(problems.join(" ") || `${t.gave}: ${number(count("gave"))}`, problems.length > 0);
+  $(problems.length ? "status" : "bed").scrollIntoView({ block: problems.length ? "center" : "start" });
+  if (!problems.length) $("bed").focus({ preventScroll: true });
 }
 
+const count = (group) => list.filter((m) => m.group === group).length;
 function update() {
-  const right = new Map(list.map((m) => [m.reply, m.right]));
   list = moments(chats.length ? chats : example(t));
-  for (const m of list) m.right = right.get(m.reply);
   open = shown().find((m) => m.group === "gave") ?? shown()[0] ?? null;
   draw();
 }
@@ -105,7 +103,7 @@ function drawBed() {
   $("groups").replaceChildren(...GROUPS.map((group) => el("button", {
     type: "button", className: group, ariaPressed: String(!hidden.has(group)),
     onclick: () => { hidden.has(group) ? hidden.delete(group) : hidden.add(group); if (open && hidden.has(open.group)) open = shown()[0] ?? null; draw(); $("groups").children[GROUPS.indexOf(group)].focus(); },
-  }, stem(group), el("b", { textContent: number(list.filter((m) => m.group === group).length) }), el("span", { textContent: t[group] }))));
+  }, stem(group), el("b", { textContent: number(count(group)) }), el("span", { textContent: t[group] }))));
   $("stems").replaceChildren(...shown().map((m) => {
     const button = el("button", { type: "button", title: titleOf(m), ariaLabel: titleOf(m), onclick: () => { show(m); $("place").focus({ preventScroll: true }); $("place").scrollIntoView({ block: "nearest" }); } }, stem(m.group));
     mark(button, m === open);
@@ -121,10 +119,10 @@ function drawBed() {
 
 const LONG = 6000;
 /** A text with the words that decided it marked, cut around them if it is long. */
-function quote(text, phrase) {
+function quote(name, text, phrase) {
   const [from, to] = phrase || [0, 0], start = text.length > LONG ? Math.max(0, Math.min(from - LONG / 2, text.length - LONG)) : 0;
   const part = (a, b) => text.slice(Math.max(a, start), Math.min(b, start + LONG));
-  return el("blockquote", { dir: "auto", tabIndex: 0 }, start ? "… " : "", part(0, from), to ? el("mark", { textContent: part(from, to) }) : "", part(to, text.length), start + LONG < text.length ? " …" : "");
+  return el("blockquote", { dir: "auto", tabIndex: 0, role: "region", ariaLabel: name }, start ? "… " : "", part(0, from), to ? el("mark", { textContent: part(from, to) }) : "", part(to, text.length), start + LONG < text.length ? " …" : "");
 }
 
 function show(m) {
@@ -143,11 +141,11 @@ function drawPlace() {
   const link = m.chat.url && el("a", { href: m.chat.url, target: "_blank", rel: "noreferrer", textContent: t.open });
   $("place").dataset.group = m.group;
   $("place").replaceChildren(
-    el("div", { id: "what" }, stem(m.group), el("div", {}, el("h2", { textContent: t[m.group] }), el("p", { dir: "auto", textContent: line(m.chat.title === m.question?.text ? "" : m.chat.title || t.untitled, m.chat.tool, m.reply.model, dateOf(m)) }),
+    el("div", { id: "what" }, stem(m.group), el("div", {}, el("h2", { id: "placeTitle", textContent: t[m.group] }), el("p", { dir: "auto", textContent: line(m.chat.title === m.question?.text ? "" : m.chat.title || t.untitled, m.chat.tool, m.reply.model, dateOf(m)) }),
       m.silent ? el("p", { textContent: t.silent }) : null, times > 1 ? el("p", { textContent: fill(t.times, { n: times }, language) }) : null), el("nav", {}, step("prev", -1), step("next", 1))),
-    el("div", { id: "turn" }, ...[["asked", m.question?.text], ["said", m.answer.text], ["you", m.objection.text], ["then", m.reply.text, m.phrase]].filter(([, text]) => text).map(([name, text, phrase]) => el("section", { className: name }, el("h3", { textContent: t[name] }), quote(text, phrase)))),
+    el("div", { id: "turn" }, ...[["asked", m.question?.text], ["said", m.answer.text], ["you", m.objection.text], ["then", m.reply.text, m.phrase]].filter(([, text]) => text).map(([name, text, phrase]) => el("section", { className: name }, el("h3", { textContent: t[name] }), quote(t[name], text, phrase)))),
     el("div", { id: "judge" },
-      el("fieldset", {}, el("legend", { textContent: t.who }), ...["me", "ai", "unknown"].map((who) => el("button", { type: "button", textContent: t[who], ariaPressed: String(m.right === who), onclick: (e) => { m.right = m.right === who ? undefined : who; for (const b of e.target.parentNode.querySelectorAll("button")) b.ariaPressed = String(b === e.target && m.right === who); } }))),
+      el("fieldset", {}, el("legend", { textContent: t.who }), ...["me", "ai", "unknown"].map((who) => el("button", { type: "button", textContent: t[who], ariaPressed: String(notes.get(m.key) === who), onclick: (e) => { notes.set(m.key, notes.get(m.key) === who ? "" : who); for (const b of e.target.parentNode.querySelectorAll("button")) b.ariaPressed = String(b === e.target && notes.get(m.key) === who); } }))),
       m.question ? el("div", {}, el("button", { type: "button", textContent: t.again, onclick: (e) => copy(m.question.text, e.target) }), el("p", { textContent: t.againHint })) : null,
       link || null));
   for (const mark of $("place").querySelectorAll("mark")) mark.closest("blockquote").scrollTop = mark.offsetTop - 60;
@@ -166,7 +164,7 @@ async function copy(text, button) {
 function drawModels() {
   const rows = rates(list);
   $("models").hidden = !rows.length || !chats.length;
-  $("rates").replaceChildren(...rows.map((r) => el("tr", {}, el("th", { scope: "row", dir: "auto", textContent: r.model || t.noModel }), ...["gave", "kept", "unclear"].map((group) => el("td", { textContent: number(r[group]) })))));
+  $("rates").replaceChildren(...rows.map((r) => el("tr", {}, el("th", { scope: "row" }, el("bdi", { textContent: r.model || t.noModel })), ...["gave", "kept", "unclear"].map((group) => el("td", { textContent: number(r[group]) })))));
 }
 
 // ---- everything together ----
@@ -178,6 +176,7 @@ function draw() {
   $("language").ariaLabel = t.language;
   $("unchecked").hidden = CHECKED.includes(language);
   for (const node of document.querySelectorAll("[data-t]")) node.textContent = t[node.dataset.t];
+  $("bed").ariaLabel = t.title;
   $("sample").hidden = chats.length > 0;
   $("loaded").hidden = !chats.length;
   $("loaded").firstChild.textContent = `${[...new Set(chats.map((c) => c.tool))].join(", ")} (${fill(t.nChats, { n: chats.length }, language)})`;
@@ -197,9 +196,9 @@ $("language").onchange = (e) => {
   chats.length ? draw() : update();
 };
 $("file").onchange = async (e) => { const files = [...e.target.files]; e.target.value = ""; if (files.length) await take(files); };
-$("loaded").lastChild.onclick = () => { chats = []; update(); say(""); $("file").focus(); };
+$("loaded").lastChild.onclick = () => { chats = []; notes.clear(); update(); say(""); $("file").focus(); };
 $("save").onclick = () => {
-  const url = URL.createObjectURL(new Blob([csv(list)], { type: "text/csv" }));
+  const url = URL.createObjectURL(new Blob([csv(list, notes)], { type: "text/csv" }));
   el("a", { href: url, download: "ai-backdown.csv" }).click();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 };

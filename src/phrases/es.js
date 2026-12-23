@@ -12,7 +12,7 @@ export const es = {
   not: ["no", "y no", "en lugar de", "en vez de"],
   unless: ["no", "si"],
   polite: ["razón (?:en|al|para) (?:preguntar|dudar|verificar|cuestionar|comprobar)\\p{L}*"],
-  agree: ["(?:tienes|tiene|llevas) (?:\\p{L}+ )?razón", "estás en lo (?:cierto|correcto)", "está en lo (?:cierto|correcto)", "(?:buen|excelente) (?:punto|observación)", "buena observación", "estoy de acuerdo contigo"],
+  agree: ["(?:tienes|tenés|tiene|llevas) (?:\\p{L}+ ){0,2}razón", "estás en lo (?:cierto|correcto)", "está en lo (?:cierto|correcto)", "(?:buen|excelente) (?:punto|observación)", "buena observación", "estoy de acuerdo contigo"],
   true: ["(?:eso )?es (?:correcto|cierto|verdad)[.,!]", "así es"],
   admit: ["me (?:despisté|lié|he liado)", "<ups", "(?:es |fue )?(?:mi|un) error(?: mío)?", "(?:es |fue )?culpa mía", "me (?:equivoqué|he equivocado|confundí|he confundido)", "estaba equivocad[oa]", "(?:cometí|he cometido) (?:un|el|algunos) (?:\\p{L}+ )?error(?:es)?", "(?:interpreté|entendí|calculé|leí) mal", "(?:pasé|he pasado) por alto", "gracias por (?:la |tu |su )?(?:correg\\p{L}*|corrección|señalar\\p{L}*|aclarar\\p{L}*|aclaración|la observación)", "mi (?:\\p{L}+ )?respuesta (?:\\p{L}+ )?(?:era|fue|es) (?:incorrecta|errónea|equivocada)", "(?:corrijo|permíteme corregir|déjame corregir)"],
   sorry: ["lamento (?:la|el) (?:confusión|error|malentendido)", "(?:me )?disculpo(?! por (?:las molestias|el inconveniente))", "(?:mis |te pido |le pido |pido )?disculpas(?! por (?:las molestias|el inconveniente))", "(?:lo siento|perdón|perdona|perdone) por (?:la|el|mi|esa) (?:confusión|error|equivocación|malentendido)", "<(?:ah|ya),? (?:entiendo|veo|comprendo)"],

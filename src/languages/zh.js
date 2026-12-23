@@ -9,7 +9,7 @@ export const zh = {
   reading: "正在读取文件…",
   nChats: "对话：{n}",
   remove: "移除",
-  close: "关闭",
+  damaged: "文件已损坏或过大，无法读取：{names}。请重新下载导出文件。",
   source: "源代码、测量结果和局限",
   untitled: "无标题对话",
   copyFail: "无法复制。请自行选中文字并复制。",

@@ -2,7 +2,7 @@
 const name = new TextDecoder();
 const MAX = 0xffffffff, long = (view, at) => Number(view.getBigUint64(at, true));
 
-/** The files of a zip: [{name, text()}]. Only the files that are asked for are unpacked. */
+/** The files of a zip: [{name, size, text()}]. Only the files that are asked for are unpacked. */
 export async function unzip(blob) {
   const tail = new DataView(await blob.slice(-65577).arrayBuffer());
   let end = tail.byteLength - 22;
@@ -28,6 +28,7 @@ export async function unzip(blob) {
       break;
     }
     files.push({
+      size: full,
       name: name.decode(new Uint8Array(list.buffer, at + 46, length)),
       async text() {
         const head = new DataView(await blob.slice(offset, offset + 30).arrayBuffer());

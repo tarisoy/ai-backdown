@@ -9,7 +9,7 @@ export const pt = {
   reading: "Lendo o arquivo…",
   nChats: "conversas: {n}",
   remove: "Remover",
-  close: "Fechar",
+  damaged: "Danificado ou grande demais, não foi lido: {names}. Baixe a exportação de novo.",
   source: "Código-fonte, medições e limites",
   untitled: "Conversa sem título",
   copyFail: "Não foi possível copiar. Selecione o texto e copie você mesmo.",

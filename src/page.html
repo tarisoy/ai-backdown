@@ -2,17 +2,17 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data:; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width">
 <title>ai-backdown</title>
-<meta name="description" content="Reads your own ChatGPT or Claude export in the browser and shows every place where the AI backed down after you objected. Sends nothing.">
+<meta name="description" content="Reads your own ChatGPT or Claude export in the browser and shows where the AI backed down after you objected. Sends nothing.">
 <style>
 /* The letters of trail signs. The font holds Latin letters only; other scripts take the fonts of the computer. */
 @font-face{font-family:"National Park";src:url(FONT:NationalPark-Regular) format("woff");font-weight:400}
 @font-face{font-family:"National Park";src:url(FONT:NationalPark-Bold) format("woff");font-weight:700}
 :root{color-scheme:light dark;
-  --sky:light-dark(#d5e6ec,#0c2931);--far:light-dark(#b9d3dc,#113640);--water:light-dark(#1d5a6b,#07191f);--panel:light-dark(#fff,#133a45);--ink:light-dark(#0d2b34,#e6f2f4);--soft:light-dark(#3f606b,#a9c5cd);--edge:light-dark(#5f8693,#6d95a1);
-  --stalk:light-dark(#4b7f3c,#7fb86c);--kept:light-dark(#1c7048,#6fd6a0);--reason:light-dark(#96610a,#f2bd55);--gave:light-dark(#c9271b,#ff8574);--unclear:light-dark(#5b7680,#93aeb7);--mark:light-dark(#ffd9d2,#6b2a24);
+  --sky:light-dark(#d5e6ec,#0c2931);--far:light-dark(#b9d3dc,#113640);--water:light-dark(#1d5a6b,#07191f);--panel:light-dark(#fff,#133a45);--ink:light-dark(#0d2b34,#e6f2f4);--soft:light-dark(#38565f,#a9c5cd);--edge:light-dark(#5f8693,#6d95a1);
+  --kept:light-dark(#1c7048,#6fd6a0);--reason:light-dark(#96610a,#f2bd55);--gave:light-dark(#c9271b,#ff8574);--unclear:light-dark(#5b7680,#93aeb7);--mark:light-dark(#ffd9d2,#6b2a24);
   --text:"National Park",system-ui,sans-serif}
 html:not(:lang(en),:lang(tr),:lang(de),:lang(fr),:lang(es),:lang(pt),:lang(it)){--text:system-ui,sans-serif}
 *,::before,::after{box-sizing:border-box;min-width:0}
@@ -29,6 +29,7 @@ a{color:inherit;text-underline-offset:4px}
 :focus-visible{outline:3px solid light-dark(#0b57d0,#a8c7fa);outline-offset:2px}
 .small{font-size:15px;color:var(--soft)}
 .plain{background:none;border:1px solid var(--edge);border-radius:6px;padding:8px 14px;min-height:44px}
+@media print{*{print-color-adjust:exact}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 
 header{padding-block:18px clamp(28px,4vw,52px)}
@@ -44,7 +45,7 @@ header nav{display:flex;justify-content:space-between;align-items:center;gap:16p
 #file{position:absolute;opacity:0;width:1px;height:1px}
 summary{cursor:pointer;min-height:44px;align-content:center;font-weight:700}details p{font-size:15px;margin-bottom:10px}
 #loaded{display:flex;justify-content:space-between;align-items:center;gap:12px}#loaded button{flex:none;white-space:nowrap}
-#status:empty{display:none}#status.bad{border-inline-start:5px solid var(--gave);padding-inline-start:12px}
+#status.bad{border-inline-start:5px solid var(--gave);padding-inline-start:12px}
 @media(max-width:860px){#hero{grid-template-columns:minmax(0,1fr)}}
 
 /* The reed bed: far shore, stems, water */
@@ -64,17 +65,17 @@ summary{cursor:pointer;min-height:44px;align-content:center;font-weight:700}deta
 #stems.few button{width:62px;flex-basis:62px}#stems.few svg{width:58px}
 #stems button:hover svg{transform:scaleY(1.06)}
 #stems button[aria-current=true]{background:linear-gradient(transparent,var(--panel) 45%);border-bottom-color:var(--ink)}
-svg path{fill:none;stroke:var(--stalk);stroke-width:2.6;stroke-linecap:round}
+svg path{fill:none;stroke-width:2.6;stroke-linecap:round}
 svg.kept rect{fill:var(--kept)}svg.reason rect{fill:var(--reason)}svg.gave rect{fill:var(--gave)}
 svg.gave path{stroke:var(--gave)}svg.reason path{stroke:var(--reason)}svg.kept path{stroke:var(--kept)}svg.unclear path{stroke:var(--unclear);stroke-dasharray:3 5}
 
 #place{background:var(--water);color:light-dark(#fff,#e6f2f4);padding-block:30px clamp(28px,4vw,52px);display:grid;gap:22px}
-#place:focus{outline:none}
+#place:focus,#bed:focus{outline:none}#place :is(button,a,.asked blockquote):focus-visible{outline-color:#fff}
 #what{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 18px;align-items:start}
 #what>svg{height:78px;width:30px;background:var(--panel);border-radius:6px;padding:6px 0;box-sizing:content-box}
 #what p{opacity:.92}
 #what nav{display:flex;gap:8px}
-#place .plain,#what nav button,#judge button{background:none;border:1px solid #ffffff99;border-radius:6px;padding:8px 14px;min-height:44px;color:inherit}
+#what nav button,#judge button{background:none;border:1px solid #ffffff99;border-radius:6px;padding:8px 14px;min-height:44px;color:inherit}
 #what nav button:disabled{opacity:.4;cursor:default}
 #turn{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
 #turn section{background:var(--panel);color:var(--ink);border-radius:6px;padding:16px;display:grid;gap:8px;align-content:start}
@@ -89,9 +90,9 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:1px 2px;font
 #judge p{font-size:15px;opacity:.92;margin-top:6px}#judge a{align-content:center;min-height:44px}
 @media(max-width:860px){#turn{grid-template-columns:minmax(0,1fr)}#turn blockquote{max-height:260px}#what{grid-template-columns:auto minmax(0,1fr)}#what nav{grid-column:1/-1}}
 
-main{padding-block:clamp(28px,4vw,56px);display:grid;gap:clamp(28px,4vw,52px)}
-main section{display:grid;gap:14px}
-table{border-collapse:collapse;width:100%;max-width:860px}th,td{text-align:start;padding:10px 18px 10px 0;border-bottom:1px solid var(--edge);font-weight:400;vertical-align:middle}thead th{font-weight:700}tbody th{font-weight:700;overflow-wrap:anywhere}
+#more{padding-block:clamp(28px,4vw,56px);display:grid;gap:clamp(28px,4vw,52px)}
+#more section{display:grid;gap:14px}
+table{border-collapse:collapse;width:100%;max-width:860px}th,td{text-align:start;padding:10px 18px 10px 0;border-bottom:1px solid var(--edge);font-weight:400;vertical-align:middle}thead th{font-weight:700}tbody th{font-weight:700}th{overflow-wrap:anywhere;hyphens:auto}
 td{font-variant-numeric:tabular-nums}
 footer{background:var(--far);padding-block:22px;display:flex;flex-wrap:wrap;gap:8px 28px;font-size:15px}
 </style>
@@ -113,17 +114,19 @@ footer{background:var(--far);padding-block:22px;display:flex;flex-wrap:wrap;gap:
     </div>
   </div>
 </header>
-<section id="bed" class="wide">
+<main>
+<section id="bed" class="wide" tabindex="-1">
   <div id="groups"></div>
   <p class="small"><span data-t="bed"></span> <span id="sample" data-t="example"></span></p>
   <p id="none" hidden></p>
   <div id="stems"></div>
 </section>
-<section id="place" tabindex="-1" class="wide"></section>
-<main class="wide">
+<section id="place" tabindex="-1" class="wide" aria-labelledby="placeTitle"></section>
+<div id="more" class="wide">
   <section id="models" hidden><h2 data-t="models"></h2><p data-t="modelsLead"></p>
     <table><thead><tr><th scope="col" data-t="model"></th><th scope="col" data-t="rate"></th><th scope="col" data-t="kept"></th><th scope="col" data-t="unclear"></th></tr></thead><tbody id="rates"></tbody></table></section>
   <section><h2 data-t="limits"></h2><p data-t="limitsText"></p><div><button id="save" class="plain" type="button" data-t="csv" hidden></button></div></section>
+</div>
 </main>
 <footer class="wide"><a href="https://github.com/tarisoy/ai-backdown" data-t="source"></a><a id="unchecked" href="https://github.com/tarisoy/ai-backdown/issues" data-t="unchecked"></a></footer>
 <script>

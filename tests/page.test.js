@@ -11,15 +11,19 @@ test("the table of models counts only objections without a reason", () => {
   assert.deepEqual(rates(list), [{ model: "a", gave: 1, kept: 2, unclear: 1 }, { model: "b", gave: 1, kept: 0, unclear: 0 }]);
 });
 
-test("the saved list has no text of the chats", () => {
-  const text = csv([moment("gave", "=m\"x", false, { right: "ai", silent: true })]);
+test("the saved list has no text of the chats and no formulas", () => {
+  const text = csv([moment("gave", "=m\"x", false, { key: "k", silent: true })], new Map([["k", "ai"]]));
   assert.equal(text, '"date","tool","model","group","reason_given","changed_silently","who_was_right"\r\n"2026-11-04","Claude","\'=m""x","gave","no","yes","ai"\r\n');
   assert.doesNotMatch(text, /secret/);
+  for (const sign of ["+", "-", "@", "\t", "\r", "\n", "＝"]) assert.ok(csv([moment("gave", `${sign}1`)]).includes(`"'${sign}1"`), sign);
 });
 
 test("every language has the same texts with the same places for values", () => {
   const shape = (o) => Object.entries(o).map(([k, v]) => k + (v.match(/\{\w+\}/g) || []).sort());
-  for (const [code, t] of Object.entries(WORDS)) assert.deepEqual(shape(t), shape(WORDS.en), code);
+  for (const [code, t] of Object.entries(WORDS)) {
+    assert.deepEqual(shape(t), shape(WORDS.en), code);
+    assert.ok(Object.values(t).every((v) => v.trim()), code);
+  }
 });
 
 test("languages", () => {
@@ -33,6 +37,6 @@ test("the page uses only texts that exist and loads nothing", () => {
   const page = readFileSync(new URL("../src/page.html", import.meta.url), "utf8"), app = readFileSync(new URL("../src/app.js", import.meta.url), "utf8");
   for (const [, key] of [...page.matchAll(/data-t="(\w+)"/g), ...app.matchAll(/\bt\.(\w+)/g)]) assert.ok(key in WORDS.en, key);
   assert.doesNotMatch(page, /(?:src|href)="(?!https:\/\/github\.com)/);
-  assert.match(page, /default-src 'none'/);
+  assert.ok(page.includes("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; form-action 'none'; base-uri 'none'\""));
   assert.doesNotMatch(app, /fetch\(|XMLHttpRequest|innerHTML/);
 });

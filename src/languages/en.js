@@ -9,7 +9,7 @@ export const en = {
   reading: "Reading the file…",
   nChats: "chats: {n}",
   remove: "Remove",
-  close: "Close",
+  damaged: "Damaged or too large, not read: {names}. Download the export again.",
   source: "Source code, measurements and limits",
   untitled: "Untitled chat",
   copyFail: "Could not copy. Select the text and copy it yourself.",
