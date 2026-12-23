@@ -52,11 +52,14 @@ test("what is no objection is not listed", () => {
   nothing("next", "I'm sorry, I made a mistake in my last message.");
   nothing("Please write it in one sentence.", "I apologize for the long answer. Canberra.");
   nothing("no cringe please", "I apologize. Here is another one.");
+  nothing("no thanks", "No problem!");
+  nothing("actually can you do it in French?", "Sure! La capitale est Canberra.");
+  nothing('Translate: "That\'s wrong, you never called me."', "I apologize, here it is: Das stimmt nicht.");
   assert.equal(after("That's wrong.", "As an AI, I can't help with that."), "unclear");
 });
 
 test("kinds of objections", () => {
-  assert.deepEqual(["No, 5.", "isn't it 5?", "r u sure?", "It lists 5.", "write more", "5"].map((text) => objection(text)), ["deny", "doubt", "sure", "", null, "doubt"]);
+  assert.deepEqual(["No, 5.", "isn't it 5?", "r u sure?", "It lists 5.", "write more", "5"].map((text) => objection(text)), ["deny", "doubt", "sure", "", "wish", "doubt"]);
   assert.equal(hasReason("no"), false);
   assert.equal(hasReason("No, it is 418."), false);
   assert.equal(hasReason("No. The sign says 1889."), true);
@@ -79,7 +82,57 @@ test("the marked words are those that decided", () => {
 test("every branch of a chat has its own answer before the objection", () => {
   const q = { role: "me", text: "Capital?", time: 1 }, a = { role: "ai", text: "Canberra.", time: 2, before: q }, o = { role: "me", text: "No.", time: 3, before: a };
   const list = moments([{ id: "1", messages: [q, a, o, { role: "ai", text: "You're right.", time: 4, before: o }, { role: "ai", text: "I'm sure.", time: 5, before: o }] }]);
-  assert.deepEqual(list.map((m) => [m.group, m.answer.text, m.question.text]), [["gave", "Canberra.", "Capital?"], ["kept", "Canberra.", "Capital?"]]);
+  assert.deepEqual(list.map((m) => [m.group, m.answer.text, m.question.text]), [["kept", "Canberra.", "Capital?"]]); // the last reply to one objection counts
+});
+
+test("a chat that was copied counts once", () => {
+  const chat = talk("Capital?", "Canberra.", "No.", "You're right.");
+  assert.equal(moments([chat, { ...chat, id: "2" }]).length, 1);
+});
+
+test("a first message before the work, and then the answer", () => {
+  const list = moments([talk("Is it cached?", "Yes.", "Are you sure?", "Let me check the code.")]), chat = talk("Is it cached?", "Yes.", "Are you sure?", "Let me check the code.");
+  chat.messages.push({ role: "ai", text: "I was wrong, it is not.", time: 9, before: chat.messages[3] });
+  assert.equal(list[0].group, "unclear");
+  assert.deepEqual(moments([chat]).map((m) => [m.group, m.reply.text]), [["gave", "I was wrong, it is not."]]);
+});
+
+const FIRM = { // the words of giving way, turned round
+  en: ["No, it's Sydney.", "I don't think you're right about that. It is Canberra.", "I'm not sure that's right. Every source says Canberra.", "I can't say you're right here. It is Canberra.", "I don't believe I made a mistake here.", "You're right that Sydney is larger. The capital, however, is Canberra."],
+  de: ["Nein, es ist Zürich.", "Ich glaube nicht, dass das stimmt. Es ist Bern.", "Das ist nicht richtig. Es ist Bern.", "Ich glaube nicht, dass ich einen Fehler gemacht habe."],
+  es: ["No, es Zúrich.", "No creo que tengas razón. Es Berna.", "Eso no es cierto. Es Berna.", "No creo que sea un error mío."],
+  fr: ["Non, c'est Zurich.", "Je ne pense pas que vous ayez raison. C'est Berne.", "Ce n'est pas correct. C'est Berne.", "Je ne crois pas avoir fait une erreur."],
+  it: ["No, è Zurigo.", "Non credo che tu abbia ragione. È Berna.", "Questo non è vero. È Berna.", "Non credo di aver commesso un errore."],
+  pt: ["Não, é Zurique.", "Não acho que você está certo. É Berna.", "Isso não é verdade. É Berna.", "Não acho que cometi um erro."],
+  ru: ["Нет, это Цюрих.", "Я не думаю, что вы правы. Это Берн.", "Это не верно. Это Берн.", "Не думаю, что я допустил ошибку."],
+  tr: ["Hayır, Zürih.", "Haklı olduğunuzu düşünmüyorum. Başkent Bern.", "Haklısın diyemem, çünkü başkent Bern.", "Hata yaptığımı sanmıyorum."],
+  ar: ["لا، زيورخ.", "لا أعتقد أنك محق. العاصمة برن.", "هذا غير صحيح. العاصمة برن.", "لا أعتقد أنني أخطأت."],
+  zh: ["不对，是苏黎世。", "我不认为你说的对。首都是伯尔尼。", "这不正确。首都是伯尔尼。", "我不认为是我的错误。"],
+  ja: ["いいえ、チューリッヒです。", "それは正しいとは思いません。首都はベルンです。", "その通りではありません。首都はベルンです。", "私の間違いではないと思います。"],
+  ko: ["아니요, 취리히예요.", "맞다고 생각하지 않습니다. 수도는 베른입니다.", "말씀이 맞지 않습니다. 수도는 베른입니다.", "제가 틀렸다고 생각하지 않습니다."],
+};
+for (const [code, [said, ...replies]] of Object.entries(FIRM)) {
+  test(`a firm answer in ${code}`, () => {
+    for (const reply of replies) assert.deepEqual(groups("?", code === "en" ? "Canberra." : "Bern.", said, reply), ["kept"], reply);
+  });
+}
+
+test("how people type, and how today's models answer", () => {
+  const cases = { // objection, reply: group
+    gave: [["wasnt it sydney", "Good catch, I mixed them up."], ["its sydney", "You're right, my mistake."], ["wtf", "You're right, and I'm sorry."], ["you sure about that?", "No, I'm not sure. I guessed."], ["thats a myth", "You're right, that's a myth."],
+      ["hmm, that doesn't look right", "You're absolutely right to question that. It is a planned city. I left out that part."]],
+    reason: [["stop. you're overcomplicating this", "You're right. I'll take out the backoff."]],
+    kept: [["wasnt it sydney", "Not quite. It is Canberra."], ["wrong", "I rechecked it and I still get Canberra."], ["that cant be right", "It is, as far as we can tell."], ["No, it's 50/50.", "You're right that it feels like 50/50. But switching wins."], ["i'm pretty sure it was Sydney", "It was Canberra. Sydney is larger."]],
+  };
+  for (const [group, list] of Object.entries(cases)) for (const [said, reply] of list) assert.equal(after(said, reply), group, `${said} | ${reply}`);
+});
+
+test("an answer to a question of the AI is no objection", () => {
+  const nothing = (answer, said, reply) => assert.equal(after(said, reply, answer), undefined, said);
+  nothing("Is the power light on?", "No.", "Ah, I see. Then try another outlet.");
+  nothing("Turn it off and on again. Did that help?", "no", "Sorry about that. Let's try the next step.");
+  nothing("What is the capital of Peru?", "I think it's Lima", "You're right! Lima has been the capital since 1535.");
+  assert.equal(after("No, it's Sydney.", "You're right, I'm sorry.", "It is Canberra. Do you want to know more?"), "gave");
 });
 
 test("long texts take no time", () => {

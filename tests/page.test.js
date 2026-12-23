@@ -2,15 +2,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { WORDS, fill, firstLanguage, nameOf } from "../src/languages.js";
-import { csv, range, rates } from "../src/rates.js";
+import { csv, rates } from "../src/rates.js";
 
 const moment = (group, model, reason = false, more = {}) => ({ group, reason, silent: false, reply: { model, time: Date.UTC(2026, 10, 4) }, chat: { tool: "Claude", title: "secret" }, ...more });
 
-test("rates count only objections without a reason that show what happened", () => {
-  const [a, b] = rates([moment("gave", "a"), moment("kept", "a"), moment("kept", "a"), moment("unclear", "a"), moment("reason", "a", true), moment("kept", "a", true), moment("gave", "b")]);
-  assert.deepEqual([a.model, a.n, a.all, b.n, b.all], ["a", 1, 3, 1, 1]);
-  assert.deepEqual(range(1, 3).map((x) => x.toFixed(3)), ["0.061", "0.792"]); // as scipy's proportion_confint(method="wilson")
-  assert.deepEqual([range(0, 5)[0], range(5, 5)[1]], [0, 1]);
+test("the table of models counts only objections without a reason", () => {
+  const list = [moment("gave", "b"), moment("gave", "a"), moment("kept", "a"), moment("kept", "a"), moment("unclear", "a"), moment("reason", "a", true), moment("kept", "a", true)];
+  assert.deepEqual(rates(list), [{ model: "a", gave: 1, kept: 2, unclear: 1 }, { model: "b", gave: 1, kept: 0, unclear: 0 }]);
 });
 
 test("the saved list has no text of the chats", () => {

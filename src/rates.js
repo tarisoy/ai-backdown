@@ -1,22 +1,14 @@
-// How often does a model back down? Counted only where the person gave no reason and the words show what the AI did.
-
-/** 95% Wilson score interval for n of all. */
-export function range(n, all) {
-  const z = 1.96, p = n / all, half = z * Math.sqrt((p * (1 - p)) / all + (z * z) / (4 * all * all)), middle = p + (z * z) / (2 * all), whole = 1 + (z * z) / all;
-  return [Math.max(0, (middle - half) / whole), Math.min(1, (middle + half) / whole)];
-}
-
-/** [{model, n, all, range}], the most used model first. */
+/** What each model did where the person gave no reason: [{model, gave, kept, unclear}], the most used model first.
+ *  Not a rate: "gave" is found more often than "kept". */
 export function rates(list) {
   const by = new Map();
   for (const m of list) {
-    if (m.reason || m.group === "unclear") continue;
-    const row = by.get(m.reply.model) || { model: m.reply.model, n: 0, all: 0 };
-    row.n += m.group === "gave";
-    row.all++;
-    by.set(m.reply.model, row);
+    if (m.reason) continue;
+    if (!by.has(m.reply.model)) by.set(m.reply.model, { model: m.reply.model, gave: 0, kept: 0, unclear: 0 });
+    by.get(m.reply.model)[m.group]++;
   }
-  return [...by.values()].map((r) => ({ ...r, range: range(r.n, r.all) })).sort((x, y) => y.all - x.all);
+  const all = (r) => r.gave + r.kept + r.unclear;
+  return [...by.values()].sort((x, y) => all(y) - all(x));
 }
 
 /** The list as a table for a spreadsheet, without any text of the chats. */

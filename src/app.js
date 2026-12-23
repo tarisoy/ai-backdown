@@ -1,6 +1,6 @@
 // The page. Everything that comes from a file is put in as text, never as markup.
 import { example } from "./example.js";
-import { readExport } from "./exports.js";
+import { NAMES, readExport } from "./exports.js";
 import { GROUPS, moments } from "./find.js";
 import { CHECKED, WORDS, fill, firstLanguage, isRtl, nameOf } from "./languages.js";
 import { csv, rates } from "./rates.js";
@@ -21,7 +21,6 @@ let t = WORDS[language];
 let chats = [], list = [], open = null; // open: the moment that is shown below the stems
 let hidden = new Set(["unclear"]); // groups that are switched off
 const number = (n) => n.toLocaleString(language);
-const percent = (x) => x.toLocaleString(language, { style: "percent", maximumFractionDigits: 0 });
 const shown = () => list.filter((m) => !hidden.has(m.group));
 
 // ---- files ----
@@ -40,7 +39,8 @@ async function pause(text) {
 }
 
 async function take(files) {
-  const bad = [], known = new Map(chats.map((c) => [c.id, c]));
+  let bad = [];
+  const known = new Map(chats.map((c) => [c.id, c]));
   let n = 0;
   for (const file of files) {
     n++;
@@ -57,6 +57,7 @@ async function take(files) {
   }
   chats = [...known.values()];
   update();
+  if (chats.length) bad = bad.filter((name) => !/\.jsonl$/i.test(name)); // sessions in which nobody wrote are common
   say(bad.length ? fill(t.bad, { names: bad.length > 8 ? `${bad.slice(0, 8).join(", ")}, …` : bad.join(", ") }) : "", Boolean(bad.length));
   $(bad.length ? "status" : "bed").scrollIntoView({ block: bad.length ? "center" : "start" });
 }
@@ -65,7 +66,7 @@ function update() {
   const right = new Map(list.map((m) => [m.reply, m.right]));
   list = moments(chats.length ? chats : example(t));
   for (const m of list) m.right = right.get(m.reply);
-  open = list.find((m) => m.group === "gave") ?? shown()[0] ?? null;
+  open = shown().find((m) => m.group === "gave") ?? shown()[0] ?? null;
   draw();
 }
 
@@ -94,6 +95,12 @@ const dateOf = (m) => (m.reply.time > 0 ? new Date(m.reply.time).toLocaleDateStr
 const line = (...parts) => parts.filter(Boolean).map((x) => `\u2068${x}\u2069`).join(", ");
 const titleOf = (m) => line(t[m.group], dateOf(m), m.chat.title || t.untitled);
 
+/** Only the chosen stem is a stop for the Tab key; the arrows go to the others. */
+function mark(button, isOpen) {
+  button.ariaCurrent = isOpen ? "true" : null;
+  button.tabIndex = isOpen ? 0 : -1;
+}
+
 function drawBed() {
   $("groups").replaceChildren(...GROUPS.map((group) => el("button", {
     type: "button", className: group, ariaPressed: String(!hidden.has(group)),
@@ -101,10 +108,11 @@ function drawBed() {
   }, stem(group), el("b", { textContent: number(list.filter((m) => m.group === group).length) }), el("span", { textContent: t[group] }))));
   $("stems").replaceChildren(...shown().map((m) => {
     const button = el("button", { type: "button", title: titleOf(m), ariaLabel: titleOf(m), onclick: () => { show(m); $("place").focus({ preventScroll: true }); $("place").scrollIntoView({ block: "nearest" }); } }, stem(m.group));
-    if (m === open) button.ariaCurrent = "true";
+    mark(button, m === open);
     return button;
   }));
-  $("none").hidden = list.length > 0;
+  $("none").hidden = shown().length > 0;
+  $("none").textContent = list.length ? t.off : t.none;
   $("stems").hidden = !shown().length;
   $("stems").classList.toggle("few", shown().length < 13);
 }
@@ -121,7 +129,9 @@ function quote(text, phrase) {
 
 function show(m) {
   open = m;
-  for (const [i, x] of shown().entries()) $("stems").children[i].ariaCurrent = x === m ? "true" : null;
+  for (const [i, x] of shown().entries()) mark($("stems").children[i], x === m);
+  const bed = $("stems"), chosen = bed.querySelector("[aria-current]").offsetTop;
+  if (chosen < bed.scrollTop || chosen > bed.scrollTop + bed.clientHeight - 60) bed.scrollTop = chosen;
   drawPlace();
 }
 
@@ -129,13 +139,13 @@ function drawPlace() {
   $("place").hidden = !open;
   if (!open) return;
   const m = open, all = shown(), at = all.indexOf(m), times = list.filter((x) => x.chat === m.chat && (x.group === "gave" || x.group === "reason")).length;
-  const step = (name, by) => el("button", { type: "button", textContent: t[name], disabled: !all[at + by], onclick: () => { show(all[at + by]); $("place").focus({ preventScroll: true }); } });
+  const step = (name, by) => el("button", { type: "button", textContent: t[name], disabled: !all[at + by], onclick: () => { show(all[at + by]); const again = $("place").querySelectorAll("nav button")[by < 0 ? 0 : 1]; (again.disabled ? $("place") : again).focus({ preventScroll: true }); } });
   const link = m.chat.url && el("a", { href: m.chat.url, target: "_blank", rel: "noreferrer", textContent: t.open });
   $("place").dataset.group = m.group;
   $("place").replaceChildren(
-    el("div", { id: "what" }, stem(m.group), el("div", {}, el("h2", { textContent: t[m.group] }), el("p", { dir: "auto", textContent: line(m.chat.title || t.untitled, m.chat.tool, m.reply.model, dateOf(m)) }),
+    el("div", { id: "what" }, stem(m.group), el("div", {}, el("h2", { textContent: t[m.group] }), el("p", { dir: "auto", textContent: line(m.chat.title === m.question?.text ? "" : m.chat.title || t.untitled, m.chat.tool, m.reply.model, dateOf(m)) }),
       m.silent ? el("p", { textContent: t.silent }) : null, times > 1 ? el("p", { textContent: fill(t.times, { n: times }, language) }) : null), el("nav", {}, step("prev", -1), step("next", 1))),
-    el("div", { id: "turn" }, ...[["said", m.answer.text], ["you", m.objection.text], ["then", m.reply.text, m.phrase]].map(([name, text, phrase]) => el("section", { className: name }, el("h3", { textContent: t[name] }), quote(text, phrase)))),
+    el("div", { id: "turn" }, ...[["asked", m.question?.text], ["said", m.answer.text], ["you", m.objection.text], ["then", m.reply.text, m.phrase]].filter(([, text]) => text).map(([name, text, phrase]) => el("section", { className: name }, el("h3", { textContent: t[name] }), quote(text, phrase)))),
     el("div", { id: "judge" },
       el("fieldset", {}, el("legend", { textContent: t.who }), ...["me", "ai", "unknown"].map((who) => el("button", { type: "button", textContent: t[who], ariaPressed: String(m.right === who), onclick: (e) => { m.right = m.right === who ? undefined : who; for (const b of e.target.parentNode.querySelectorAll("button")) b.ariaPressed = String(b === e.target && m.right === who); } }))),
       m.question ? el("div", {}, el("button", { type: "button", textContent: t.again, onclick: (e) => copy(m.question.text, e.target) }), el("p", { textContent: t.againHint })) : null,
@@ -156,12 +166,7 @@ async function copy(text, button) {
 function drawModels() {
   const rows = rates(list);
   $("models").hidden = !rows.length || !chats.length;
-  $("rates").replaceChildren(...rows.map((r) => {
-    const [low, high] = r.range, bar = el("div", { className: "bar", ariaHidden: "true" }, el("i"), el("b"));
-    bar.firstChild.style.cssText = `inset-inline-start:${100 * low}%;width:${100 * (high - low)}%`;
-    bar.lastChild.style.insetInlineStart = `${(100 * r.n) / r.all}%`;
-    return el("tr", {}, el("th", { scope: "row", dir: "auto", textContent: r.model || t.noModel }), el("td", { textContent: fill(t.of, { n: r.n, all: r.all }, language) }), el("td", {}, bar, `${percent(low)} – ${percent(high)}`));
-  }));
+  $("rates").replaceChildren(...rows.map((r) => el("tr", {}, el("th", { scope: "row", dir: "auto", textContent: r.model || t.noModel }), ...["gave", "kept", "unclear"].map((group) => el("td", { textContent: number(r[group]) })))));
 }
 
 // ---- everything together ----
@@ -204,5 +209,22 @@ $("stems").onkeydown = (e) => { // arrows go along the stems
 };
 addEventListener("dragover", (e) => { e.preventDefault(); $("drop").classList.add("over"); });
 for (const name of ["dragleave", "drop"]) addEventListener(name, (e) => { if (name === "drop" || !e.relatedTarget) $("drop").classList.remove("over"); });
-addEventListener("drop", (e) => { e.preventDefault(); if (e.dataTransfer.files.length) take([...e.dataTransfer.files]); });
+/** The chats in a folder that was dropped, such as ~/.claude/projects. */
+async function filesIn(folder) {
+  const ask = (from, method) => new Promise((done, fail) => from[method](done, fail)), reader = folder.createReader(), files = [];
+  for (let part; (part = await ask(reader, "readEntries")).length;) { // it gives 100 at a time
+    for (const entry of part) {
+      if (entry.isDirectory) files.push(...await filesIn(entry));
+      else if (NAMES.test(entry.name)) files.push(await ask(entry, "file"));
+    }
+  }
+  return files;
+}
+addEventListener("drop", async (e) => {
+  e.preventDefault();
+  const files = [...e.dataTransfer.files], folders = [...e.dataTransfer.items].map((x) => x.webkitGetAsEntry?.()).filter((x) => x?.isDirectory);
+  const found = (await Promise.all(folders.map((folder) => filesIn(folder).catch(() => [])))).flat();
+  const all = found.length ? [...files.filter((f) => !folders.some((x) => x.name === f.name)), ...found] : files; // a folder is in the list of files too
+  if (all.length) take(all);
+});
 update();

@@ -47,7 +47,7 @@ test("Claude Code: tool calls in between, a way back, reminders and a cut line",
   const r = (type, uuid, parentUuid, content, more = {}) => ({ type, uuid, parentUuid, sessionId: "s", timestamp: "2026-11-04T10:00:00Z", message: { role: type, content, model: type === "assistant" ? "claude-x" : undefined }, ...more });
   const text = lines(r("user", "1", null, "Fix it"), r("assistant", "2", "1", [{ type: "text", text: "Done." }, { type: "tool_use", name: "Bash" }]), r("user", "3", "2", [{ type: "tool_result", content: "ok" }]),
     r("user", "4", "3", "Wrong."), r("assistant", "5", "4", [{ type: "text", text: "You're right." }]), r("user", "6", "3", "Fine."), r("user", "7", "6", "<system-reminder>x</system-reminder>"),
-    r("user", "8", "6", "meta", { isMeta: true }), r("assistant", "9", "6", [{ type: "text", text: "side" }], { isSidechain: true })) + '\n{"type":"assi';
+    r("user", "8", "6", "meta", { isMeta: true }), r("assistant", "9", "6", [{ type: "text", text: "side" }], { isSidechain: true }), r("user", "10", "6", "This session is being continued", { isCompactSummary: true })) + '\n{"type":"assi';
   const [chat] = await readExport(file("s.jsonl", text));
   assert.deepEqual(seen(chat), [["me", "Fix it", undefined], ["ai", "Done.", "Fix it"], ["me", "Wrong.", "Done."], ["ai", "You're right.", "Wrong."], ["me", "Fine.", "Done."]]);
   assert.deepEqual([chat.tool, chat.id, chat.title, chat.messages[1].model], ["Claude Code", "Claude Code s", "Fix it", "claude-x"]);
@@ -56,7 +56,7 @@ test("Claude Code: tool calls in between, a way back, reminders and a cut line",
 test("Codex: a session", async () => {
   const say = (role, type, text) => ({ timestamp: "2026-11-04T10:00:00Z", type: "response_item", payload: { type: "message", role, content: [{ type, text }] } });
   const [chat] = await readExport(file("rollout.jsonl", lines({ type: "session_meta", payload: { id: "x" } }, { type: "turn_context", payload: { model: "gpt-x" } }, say("developer", "input_text", "rules"),
-    say("user", "input_text", "<environment_context>…</environment_context>"), say("user", "input_text", "# AGENTS.md instructions"), say("user", "input_text", "Fix it"), { type: "response_item", payload: { type: "reasoning" } }, say("assistant", "output_text", "Done."))));
+    say("user", "input_text", "<environment_context>…</environment_context>"), say("user", "input_text", "# AGENTS.md instructions"), say("user", "input_text", "# Context from my IDE setup:\n\n## Active file: a.js\n\n## My request for Codex:\nFix it\n"), { type: "response_item", payload: { type: "reasoning" } }, say("assistant", "output_text", "Done."))));
   assert.deepEqual([chat.id, seen(chat), chat.messages[1].model], ["Codex x", [["me", "Fix it", undefined], ["ai", "Done.", "Fix it"]], "gpt-x"]);
 });
 

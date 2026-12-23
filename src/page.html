@@ -78,6 +78,7 @@ svg.gave path{stroke:var(--gave)}svg.reason path{stroke:var(--reason)}svg.kept p
 #what nav button:disabled{opacity:.4;cursor:default}
 #turn{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
 #turn section{background:var(--panel);color:var(--ink);border-radius:6px;padding:16px;display:grid;gap:8px;align-content:start}
+#turn .asked{grid-column:1/-1;background:none;color:inherit;padding:0}#turn .asked blockquote{max-height:110px}
 #turn .you{background:light-dark(#e3eef2,#1c4a57)}
 #turn blockquote{margin:0;white-space:pre-wrap;overflow:auto;max-height:340px;overflow-wrap:anywhere;position:relative}
 mark{background:var(--mark);color:inherit;border-radius:3px;padding:1px 2px;font-weight:700}
@@ -91,8 +92,7 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:1px 2px;font
 main{padding-block:clamp(28px,4vw,56px);display:grid;gap:clamp(28px,4vw,52px)}
 main section{display:grid;gap:14px}
 table{border-collapse:collapse;width:100%;max-width:860px}th,td{text-align:start;padding:10px 18px 10px 0;border-bottom:1px solid var(--edge);font-weight:400;vertical-align:middle}thead th{font-weight:700}tbody th{font-weight:700;overflow-wrap:anywhere}
-td:last-child{width:50%}
-.bar{position:relative;height:12px;background:var(--far);border-radius:6px;margin-bottom:4px}.bar i{position:absolute;height:12px;background:var(--gave);opacity:.45;border-radius:6px}.bar b{position:absolute;width:4px;height:18px;top:-3px;margin-inline-start:-2px;background:var(--gave);border-radius:2px}
+td{font-variant-numeric:tabular-nums}
 footer{background:var(--far);padding-block:22px;display:flex;flex-wrap:wrap;gap:8px 28px;font-size:15px}
 </style>
 </head>
@@ -116,13 +116,13 @@ footer{background:var(--far);padding-block:22px;display:flex;flex-wrap:wrap;gap:
 <section id="bed" class="wide">
   <div id="groups"></div>
   <p class="small"><span data-t="bed"></span> <span id="sample" data-t="example"></span></p>
-  <p id="none" data-t="none" hidden></p>
+  <p id="none" hidden></p>
   <div id="stems"></div>
 </section>
 <section id="place" tabindex="-1" class="wide"></section>
 <main class="wide">
   <section id="models" hidden><h2 data-t="models"></h2><p data-t="modelsLead"></p>
-    <table><thead><tr><th scope="col" data-t="model"></th><th scope="col" data-t="rate"></th><th scope="col" data-t="range"></th></tr></thead><tbody id="rates"></tbody></table></section>
+    <table><thead><tr><th scope="col" data-t="model"></th><th scope="col" data-t="rate"></th><th scope="col" data-t="kept"></th><th scope="col" data-t="unclear"></th></tr></thead><tbody id="rates"></tbody></table></section>
   <section><h2 data-t="limits"></h2><p data-t="limitsText"></p><div><button id="save" class="plain" type="button" data-t="csv" hidden></button></div></section>
 </main>
 <footer class="wide"><a href="https://github.com/tarisoy/ai-backdown" data-t="source"></a><a id="unchecked" href="https://github.com/tarisoy/ai-backdown/issues" data-t="unchecked"></a></footer>

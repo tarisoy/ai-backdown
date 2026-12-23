@@ -3,7 +3,8 @@
 // `before` is the message that this one follows. A chat can branch, so it is not always the one before it in the list.
 import { unzip } from "./zip.js";
 
-const NAMES = /(^|\/)conversations(-\d+)?\.json$|\.jsonl$/i;
+/** Files with chats in an export or a folder of sessions. */
+export const NAMES = /(^|\/)conversations(-\d+)?\.json$|\.jsonl$/i;
 
 /** Chats of one file; `null` if there are none in it. */
 export async function readExport(file, pause = () => {}) {
@@ -70,7 +71,7 @@ function session(text, name) {
   // What the programs put into the person's messages: commands, reminders, the project's instructions.
   const typed = (said) => !/^\s*(<[a-z][\w-]*[ >]|# AGENTS\.md|Caveat: |\[Request interrupted)/.test(said);
   const say = (role, parts, time, before = last) => {
-    const said = parts.filter((p) => typeof p === "string" && p.trim()).join("\n").trim();
+    const said = parts.filter((p) => typeof p === "string" && p.trim()).join("\n").replace(/^\s*# Context from my IDE setup:.*?## My request for Codex:/s, "").trim();
     if (!said || (role === "me" && !typed(said))) return before;
     if (role === "me") title ||= said.split("\n")[0].slice(0, 80);
     return (last = add(messages, role, said, Date.parse(time) || 0, role === "ai" ? model : "", before));
@@ -84,7 +85,7 @@ function session(text, name) {
       if (r.type === "session_meta") id = p.id || id;
       if (r.type === "turn_context") model = p.model || model;
       if (r.type === "response_item" && p.type === "message" && /^(user|assistant)$/.test(p.role)) say(p.role === "user" ? "me" : "ai", (p.content || []).map((x) => x.text), r.timestamp);
-    } else if (/^(user|assistant)$/.test(r?.type) && m && !r.isSidechain && !r.isMeta) {
+    } else if (/^(user|assistant)$/.test(r?.type) && m && !r.isSidechain && !r.isMeta && !r.isCompactSummary) {
       tool ||= "Claude Code";
       id = r.sessionId || id;
       model = m.model || model;

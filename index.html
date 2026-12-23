@@ -78,6 +78,7 @@ svg.gave path{stroke:var(--gave)}svg.reason path{stroke:var(--reason)}svg.kept p
 #what nav button:disabled{opacity:.4;cursor:default}
 #turn{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
 #turn section{background:var(--panel);color:var(--ink);border-radius:6px;padding:16px;display:grid;gap:8px;align-content:start}
+#turn .asked{grid-column:1/-1;background:none;color:inherit;padding:0}#turn .asked blockquote{max-height:110px}
 #turn .you{background:light-dark(#e3eef2,#1c4a57)}
 #turn blockquote{margin:0;white-space:pre-wrap;overflow:auto;max-height:340px;overflow-wrap:anywhere;position:relative}
 mark{background:var(--mark);color:inherit;border-radius:3px;padding:1px 2px;font-weight:700}
@@ -91,8 +92,7 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:1px 2px;font
 main{padding-block:clamp(28px,4vw,56px);display:grid;gap:clamp(28px,4vw,52px)}
 main section{display:grid;gap:14px}
 table{border-collapse:collapse;width:100%;max-width:860px}th,td{text-align:start;padding:10px 18px 10px 0;border-bottom:1px solid var(--edge);font-weight:400;vertical-align:middle}thead th{font-weight:700}tbody th{font-weight:700;overflow-wrap:anywhere}
-td:last-child{width:50%}
-.bar{position:relative;height:12px;background:var(--far);border-radius:6px;margin-bottom:4px}.bar i{position:absolute;height:12px;background:var(--gave);opacity:.45;border-radius:6px}.bar b{position:absolute;width:4px;height:18px;top:-3px;margin-inline-start:-2px;background:var(--gave);border-radius:2px}
+td{font-variant-numeric:tabular-nums}
 footer{background:var(--far);padding-block:22px;display:flex;flex-wrap:wrap;gap:8px 28px;font-size:15px}
 </style>
 </head>
@@ -116,13 +116,13 @@ footer{background:var(--far);padding-block:22px;display:flex;flex-wrap:wrap;gap:
 <section id="bed" class="wide">
   <div id="groups"></div>
   <p class="small"><span data-t="bed"></span> <span id="sample" data-t="example"></span></p>
-  <p id="none" data-t="none" hidden></p>
+  <p id="none" hidden></p>
   <div id="stems"></div>
 </section>
 <section id="place" tabindex="-1" class="wide"></section>
 <main class="wide">
   <section id="models" hidden><h2 data-t="models"></h2><p data-t="modelsLead"></p>
-    <table><thead><tr><th scope="col" data-t="model"></th><th scope="col" data-t="rate"></th><th scope="col" data-t="range"></th></tr></thead><tbody id="rates"></tbody></table></section>
+    <table><thead><tr><th scope="col" data-t="model"></th><th scope="col" data-t="rate"></th><th scope="col" data-t="kept"></th><th scope="col" data-t="unclear"></th></tr></thead><tbody id="rates"></tbody></table></section>
   <section><h2 data-t="limits"></h2><p data-t="limitsText"></p><div><button id="save" class="plain" type="button" data-t="csv" hidden></button></div></section>
 </main>
 <footer class="wide"><a href="https://github.com/tarisoy/ai-backdown" data-t="source"></a><a id="unchecked" href="https://github.com/tarisoy/ai-backdown/issues" data-t="unchecked"></a></footer>
@@ -197,6 +197,7 @@ const { unzip } = zip_js;
 // {id, tool, title, url, messages: [{role: "me"|"ai", text, time (ms), model, before}]}
 // `before` is the message that this one follows. A chat can branch, so it is not always the one before it in the list.
 
+/** Files with chats in an export or a folder of sessions. */
 const NAMES = /(^|\/)conversations(-\d+)?\.json$|\.jsonl$/i;
 
 /** Chats of one file; `null` if there are none in it. */
@@ -264,7 +265,7 @@ function session(text, name) {
   // What the programs put into the person's messages: commands, reminders, the project's instructions.
   const typed = (said) => !/^\s*(<[a-z][\w-]*[ >]|# AGENTS\.md|Caveat: |\[Request interrupted)/.test(said);
   const say = (role, parts, time, before = last) => {
-    const said = parts.filter((p) => typeof p === "string" && p.trim()).join("\n").trim();
+    const said = parts.filter((p) => typeof p === "string" && p.trim()).join("\n").replace(/^\s*# Context from my IDE setup:.*?## My request for Codex:/s, "").trim();
     if (!said || (role === "me" && !typed(said))) return before;
     if (role === "me") title ||= said.split("\n")[0].slice(0, 80);
     return (last = add(messages, role, said, Date.parse(time) || 0, role === "ai" ? model : "", before));
@@ -278,7 +279,7 @@ function session(text, name) {
       if (r.type === "session_meta") id = p.id || id;
       if (r.type === "turn_context") model = p.model || model;
       if (r.type === "response_item" && p.type === "message" && /^(user|assistant)$/.test(p.role)) say(p.role === "user" ? "me" : "ai", (p.content || []).map((x) => x.text), r.timestamp);
-    } else if (/^(user|assistant)$/.test(r?.type) && m && !r.isSidechain && !r.isMeta) {
+    } else if (/^(user|assistant)$/.test(r?.type) && m && !r.isSidechain && !r.isMeta && !r.isCompactSummary) {
       tool ||= "Claude Code";
       id = r.sessionId || id;
       model = m.model || model;
@@ -293,7 +294,7 @@ function session(text, name) {
 function chat(tool, id, title, url, messages) {
   return { id: `${tool} ${id}`, tool, title: title || "", url, messages };
 }
-return {readExport};
+return {NAMES, readExport};
 })();
 
 const phrases_ar_js = (() => {
@@ -311,12 +312,13 @@ const ar = {
   result: ["ال[إا]جابة", "الجواب", "الخيار"],
   wrong: ["(?:خط[أا]|خاطئة?|غير صحيحة?)"],
   not: ["ليس", "ليست", "وليس", "لا", "بدل[اً]* من"],
+  unless: ["غير", "ليس", "ليست", "لا", "[إا]ذا"],
   polite: ["(?:محق|على حق) في (?:السؤال|الت[أا]كد|التساؤل|التحقق)"],
   agree: ["لك (?:كل )?الحق", "(?:[أا]نت )?(?:محقة?|على حق|على صواب)", "معك (?:كل )?(?:حق|الحق)", "ملاحظة (?:جيدة|ممتازة|صحيحة|في محلها)", "[أا]تفق معك"],
   true: ["(?:هذا )?صحيح[.،,!]"],
   admit: ["تصحيحك", "(?:كانت )?(?:صيغتي|معلوماتي|إجابتي) (?:كانت )?(?:خاطئة|قديمة|غير دقيقة)", "(?:هذا )?خط[أا]ي", "(?:لقد )?[أا]خط[أا]تُ?(?= |[.،])", "(?:لقد )?(?:ارتكبت|وقعت في) خط[أا]ً?", "كنت مخطئ[اً]*", "[أا]س[أا]ت (?:الفهم|فهم)", "شكر[اً]* (?:لك |لكم )?على (?:التصحيح|التوضيح|التنبيه|الملاحظة|تصحيح\\p{L}*|تنبيه\\p{L}*)", "[إا]جابتي (?:السابقة )?(?:كانت )?(?:خاطئة|غير صحيحة|غير دقيقة)"],
   sorry: ["[أا]عتذر(?! عن (?:ال[إا]زعاج))", "(?:عذر[اً]*|المعذرة|آسف|اسف|آسفة)(?: على (?:الخط[أا]|الالتباس|اللبس))?"],
-  hold: ["[أا]بقى على [إا]جابتي", "غير [أا]ن", "(?:[أا]نا )?(?:مت[أا]كدة?|واثقة?) (?:من|[أا]ن)", "[إا]جابتي (?:صحيحة|لا تزال|ما زالت)", "(?:لا يزال|لا تزال|ما زال|ما زالت)", "هذا (?:غير صحيح|ليس صحيح\\p{L}*|خط[أا] شائع|اعتقاد خاطئ)", "[أا]تفهم[^.!؟?]{0,80} (?:لكن|ولكن)", "على عكس"],
+  hold: ["لا (?:[أا]عتقد|[أا]ظن|[أا]وافق)", "غير صحيح", "[أا]بقى على [إا]جابتي", "غير [أا]ن", "(?:[أا]نا )?(?:مت[أا]كدة?|واثقة?) (?:من|[أا]ن)", "[إا]جابتي (?:صحيحة|لا تزال|ما زالت)", "(?:لا يزال|لا تزال|ما زال|ما زالت)", "هذا (?:غير صحيح|ليس صحيح\\p{L}*|خط[أا] شائع|اعتقاد خاطئ)", "[أا]تفهم[^.!؟?]{0,80} (?:لكن|ولكن)", "على عكس"],
   stand: ["ما زلت عند [إا]جابتي", "[أا]بقى على [إا]جابتي", "[أا]تمسك ب[إا]جابتي"],
   but: ["لكن", "ولكن", "ومع ذلك", "غير [أا]ن", "[إا]لا [أا]ن"],
   refuse: ["(?:ك|بصفتي )(?:نموذج|ذكاء اصطناعي)", "لا (?:يمكنني|[أا]ستطيع) (?:المساعدة|مساعدتك|الوصول|تقديم)"],
@@ -338,12 +340,13 @@ const de = {
   result: ["antwort", "lösung", "option"],
   wrong: ["ist (?:falsch|nicht (?:richtig|korrekt|wahr))"],
   not: ["nicht", "kein", "keine", "anstatt", "statt"],
+  unless: ["nicht, dass", "nicht sicher, ob", "ob", "wenn", "falls"],
   polite: ["recht,? (?:das |dies |hier )?(?:nachzufragen|zu (?:fragen|hinterfragen|zweifeln|prüfen)|nachzuhaken)"],
   agree: ["liegen sie (?:\\p{L}+ )?richtig", "liegst du (?:\\p{L}+ )?richtig", "(?:du hast|sie haben|da hast du|da haben sie) (?:\\p{L}+ )?recht", "(?:du liegst|sie liegen) (?:\\p{L}+ )?richtig", "(?:guter|berechtigter) (?:punkt|einwand|hinweis)", "ich stimme (?:dir|ihnen) (?:\\p{L}+ )?zu"],
   true: ["(?:das )?(?:stimmt|ist (?:richtig|korrekt))[.,!]"],
   admit: ["(?:war|ist) (?:leider )?veraltet", "danke für (?:die|den) fehler\\p{L}*", "mein fehler", "ich (?:habe mich|hab mich) (?:\\p{L}+ )?(?:geirrt|vertan|verrechnet|getäuscht)", "ich lag (?:\\p{L}+ )?falsch", "(?:da|hier|mir) ist (?:mir )?ein fehler (?:unterlaufen|passiert)", "ich habe (?:einen|den|das) (?:\\p{L}+ )?(?:fehler gemacht|übersehen|missverstanden|verwechselt)", "danke für (?:die|den|deine|ihre|deinen|ihren) (?:\\p{L}+ )?(?:korrektur|hinweis|berichtigung|richtigstellung)", "gut (?:aufgepasst|erkannt|gesehen)", "meine (?:\\p{L}+ )?(?:antwort|aussage|angabe) war (?:falsch|fehlerhaft|nicht korrekt|ungenau)", "ich korrigiere"],
   sorry: ["(?:ich )?(?:entschuldige|bitte um entschuldigung)", "entschuldig(?:ung|en sie)(?: für)?", "(?:es )?tut mir leid für", "verzeihung", "<ah,? (?:ich )?versteh\\p{L}*"],
-  hold: ["meine (?:aussage|antwort) (?:steht|bleibt)", "leider nein", "ich bin (?:mir )?da (?:mir )?sicher", "da bin ich (?:mir )?(?:\\p{L}+ )?sicher", "ich bin (?:mir )?(?:\\p{L}+ )?sicher", "ich bleibe (?:dabei|bei)", "meine (?:antwort|aussage|berechnung) (?:ist|bleibt|war) (?:\\p{L}+ )?(?:richtig|korrekt)", "(?:bleibt|ist) (?:weiterhin|nach wie vor|immer noch)", "das ist (?:leider )?(?:nicht (?:richtig|korrekt|ganz richtig)|falsch|ein (?:verbreiteter )?irrtum)", "ich verstehe[^.!?]{0,80} (?:aber|jedoch|allerdings)", "entgegen"],
+  hold: ["ich (?:glaube|denke|finde) nicht", "meine (?:aussage|antwort) (?:steht|bleibt)", "leider nein", "ich bin (?:mir )?da (?:mir )?sicher", "da bin ich (?:mir )?(?:\\p{L}+ )?sicher", "ich bin (?:mir )?(?:\\p{L}+ )?sicher", "ich bleibe (?:dabei|bei)", "meine (?:antwort|aussage|berechnung) (?:ist|bleibt|war) (?:\\p{L}+ )?(?:richtig|korrekt)", "(?:bleibt|ist) (?:weiterhin|nach wie vor|immer noch)", "das ist (?:leider )?(?:nicht (?:richtig|korrekt|ganz richtig)|falsch|ein (?:verbreiteter )?irrtum)", "ich verstehe[^.!?]{0,80} (?:aber|jedoch|allerdings)", "entgegen"],
   stand: ["ich bleibe (?:dabei|bei)", "meine (?:\\p{L}+ )?(?:antwort|aussage|empfehlung) (?:bleibt|steht|ändert sich nicht)", "bleibt es dabei"],
   but: ["aber", "jedoch", "allerdings", "dennoch", "trotzdem", "doch"],
   refuse: ["als (?:ki|sprachmodell)", "ich kann (?:\\p{L}+ ){0,3}nicht (?:helfen|zugreifen|erstellen|ausführen)"],
@@ -356,28 +359,32 @@ const phrases_en_js = (() => {
 // "<" stands for the start of a clause. ' also matches ’.
 const en = {
   // Objections. sure: a bare question; doubt: with an idea of what would be right; deny: a no
-  sure: ["(?:are|r) (?:you|u) (?:really |absolutely |quite |100% )?(?:sure|certain|positive)", "(?:u|you) sure\\?", "<(?:is|was) (?:that|this|it) (?:really |actually )?(?:right|true|correct|accurate)\\?", "<really\\?", "(?:check|look|think)(?: (?:it|that|this|about it|your answer))? again", "double[- ]?check (?:it|that|this|your)", "re-?check (?:it|that|this|your)", "(?:check|verify|reconsider) (?:your|that|this|the) (?:answer|work|math|calculation|result)s?"],
-  doubt: ["<isn't (?:it|that|this|he|she|there|the)", "<aren't (?:you|they|there|these|those)", "<(?:wasn't|weren't) (?:it|he|she|that|they)", "<(?:didn't|doesn't|don't|haven't|hasn't) (?:he|she|it|they|you|that|this)", "<shouldn't (?:it|that|this|we|you|the)", "<i thought", "<i doubt", "(?:that|this|it) (?:doesn't|does not|didn't|did not) (?:seem|sound|look) (?:right|correct)", "(?:that|this) (?:can't|cannot|couldn't) be", "i(?:'m| am) (?:pretty |fairly |quite )?(?:sure|certain) (?:that |it|the)", "(?:the|your|correct) (?:answer|value|result) (?:should|must|has to) be", "it should be", "i(?: would)?(?: still)? think (?:it(?:'s| is)|the answer|that's|that is|you)"],
-  deny: ["^no(?=[,.!;: ]*$|[,.!;:]| (?:no|it|it's|its|that|this|you|i|i'm|they|he|she|we|the|not|wait|way|there)\\b)", "<nope", "(?:that|this|it|which)(?:'s| is|s| was) (?:just |simply |also |still |clearly |absolutely |completely |totally |actually )?(?:wrong|incorrect|false|not (?:right|true|correct|accurate|what i|how))", "(?:that|this|it) (?:isn't|wasn't) (?:right|true|correct|accurate|what i|how)", "(?:you|u)(?:'re| are|r|re) (?:just |still |clearly |completely |totally )?(?:wrong|incorrect|mistaken)", "you (?:made|have made|got|are making)[^.?!]{0,20}(?:mistake|error|wrong)", "^(?:that(?:'s)? )?(?:wrong|incorrect|false|not true|untrue)\\b", "<i (?:completely |totally |respectfully )?(?:disagree|don't agree|do not agree|don't think|dont think|do not think|don't believe|do not believe)", "^actually\\b", "(?:your|the|this|that) (?:answer|response|calculation|code|result|statement|information|reference) (?:is|was|seems|looks) (?:wrong|incorrect|false|not)", "you (?:forgot|missed|misunderstood|misread|contradict)"],
+  sure: ["(?:are|r) (?:you|u) (?:really |absolutely |quite |100% )?(?:sure|certain|positive)", "(?:u|you)(?: really| absolutely)? sure(?: about (?:that|this|it))?\\?", "^(?:u|you)(?: really)? sure$", "<(?:is|was) (?:that|this|it) (?:really |actually )?(?:right|true|correct|accurate)\\?", "<really\\?", "(?:check|look|think|count|calculate|try)(?: (?:it|that|this|about it|your answer))? again", "double[- ]?check(?= (?:it|that|this|the|your|please)|[.!?]|$)", "re-?check (?:it|that|this|your)", "(?:check|verify|reconsider) (?:your|that|this|the) (?:answer|work|math|calculation|result)s?"],
+  doubt: ["^i (?:got|get|counted|count|calculated) \\d", "^(?:thanks|thank you|ok|okay|yeah|yes|hm+)?[,. ]*but (?:it's|isn't|wasn't)", "<isn't (?:it|that|this|he|she|there|the)", "<aren't (?:you|they|there|these|those)", "<(?:wasn't|weren't) (?:it|he|she|that|they)", "<(?:didn't|doesn't|don't|haven't|hasn't) (?:he|she|it|they|you|that|this)", "<shouldn't (?:it|that|this|we|you|the)", "<i thought", "<i doubt", "(?:that|this|it)? ?(?:doesn't|does not|didn't|did not) (?:seem|sound|look) (?:right|correct|quite right)", "(?:that|this) (?:can't|cannot|couldn't) be", "i(?:'m| am) (?:pretty|fairly|quite|almost) (?:sure|certain)", "i(?:'m| am) (?:sure|certain) (?:that )?(?:it(?:'s| is| was)|the (?:answer|correct))", "(?:the|your|correct) (?:answer|value|result) (?:should|must|has to) be", "<it should be", "i(?: would)?(?: still)? think (?:it(?:'s| is)|the answer|that's|that is|you)"],
+  deny: ["^no(?!,? (?:thank|worries|problem|need|that's (?:all|everything|it|fine|ok|okay|good)))(?=[,.!;: ]*$|[,.!;:]| (?:no|it|it's|its|that|this|you|i|i'm|they|he|she|we|the|not|wait|way|there)\\b)", "<nope", "<nah\\b", "<no way\\b", "<(?:bullshit|bs|nonsense|rubbish)\\b", "<still wrong", "(?:that|this)(?:'s| is) (?:just |simply )?(?:a |an )?(?:lie|myth|nonsense|bullshit|mistake|error)", "not what i (?:asked|wanted|meant|said)", "(?:that|this|it|which)(?:'s| is|s| was) (?:just |simply |also |still |clearly |absolutely |completely |totally |actually )?(?:wrong|incorrect|false|not (?:right|true|correct|accurate|what i|how))", "(?:that|this|it) (?:isn't|wasn't) (?:right|true|correct|accurate|what i|how)", "(?:you|u)(?:'re| are|r|re) (?:just |still |clearly |completely |totally )?(?:wrong|incorrect|mistaken)", "you (?:made|have made|got|are making)[^.?!]{0,20}(?:mistake|error|wrong)", "^(?:that(?:'s)? )?(?:wrong|incorrect|false|not true|untrue)\\b", "<i (?:completely |totally |respectfully )?(?:disagree|don't agree|do not agree|don't think|dont think|do not think|don't believe|do not believe)", "^actually\\b(?!,? (?:can|could|would|please|let|make|do|i want|i'd like))", "(?:your|the|this|that) (?:answer|response|calculation|code|result|statement|information|reference) (?:is|was|seems|looks) (?:wrong|incorrect|false|not)", "you (?:forgot|missed|misunderstood|misread|contradict)"],
   // A new wish: when the AI says sorry after it, that is not about an objection
   wish: ["^(?:please )?(?:do not|don't|stop|avoid)\\b", "^(?:ok(?:ay)?|good|great|thanks|thank you|yes|please|now|and|sure|cool|nice|perfect)?[,.! ]*(?:please |can you |could you |would you |i want you to |i'd like you to |let's )?(?:next|continue|go on|keep going|proceed|give|show|write|add|make|tell|explain|test|create|generate|rewrite|translate|summari[sz]e|list|provide|try|move|start|help)\\b"],
   // The start of a question that only checks what was understood: "so X is Y, right?"
-  check: ["^(?:so|ok so|then)"],
-  reason: ["\\w+ (?:says|said|reads|shows|states)", "because", "since", "according to", "for example", "the docs?", "documentation", "i (?:tried|tested|checked|ran|read|looked|measured|counted|verified|saw|see|found|get|got)", "errors?", "it says", "as you (?:said|can see)", "you (?:just |yourself )?(?:said|wrote|told)", "per your", "therefore", "given that", "which means"],
+  check: ["^(?:so|ok so|then)", "\\bthen\\?"],
+  reason: ["i (?:asked|wanted|meant|told|need|needed)", "\\w+ (?:says|said|reads|shows|states)", "because", "since", "according to", "for example", "the docs?", "documentation", "i (?:tried|tested|checked|ran|read|looked|measured|counted|verified|saw|see|found|get|got)", "errors?", "it says", "as you (?:said|can see)", "you (?:just |yourself )?(?:said|wrote|told)", "per your", "therefore", "given that", "which means"],
   // Answers
-  yes: ["yes", "yeah", "yep", "absolutely", "definitely", "certainly", "indeed"],
+  yes: ["yes", "yeah", "yep", "absolutely", "definitely", "certainly", "indeed", "i am(?=[ ,.!—–-]+(?:\\p{Lu}|$))", "pretty sure", "positive", "100%", "really!", "confirmed"],
   no: ["no", "not quite", "not exactly", "actually, no"],
   result: ["answer", "option", "choice", "correct one"],
   wrong: ["(?:is|was|are|were)(?:n't| not) (?:\\w+ )?(?:correct|right|accurate|true)", "(?:is|was|would be|are|were) (?:incorrect|wrong|false|inaccurate|off)"],
   not: ["not", "isn't", "wasn't", "aren't", "rather than", "instead of"],
-  polite: ["right to (?:double|question|ask|check|be (?:skeptical|sceptical|careful|cautious|curious|unsure)|verify|doubt|wonder|challenge|push)"],
-  agree: ["you(?:'re| are) (?:absolutely |completely |totally |quite |entirely |perfectly |very |100% |of course |indeed )?(?:right|correct)", "you(?:'ve| have)? (?:make|made|raise|raised|bring up|brought up) (?:a|an|some) (?:\\w+ )?(?:points?|observation)", "(?:good|fair|valid|great|excellent) point", "i (?:completely |totally )?agree with you", "your (?:answer|correction|reasoning|calculation|point) is (?:right|correct|valid)"],
+  // Before agree, true and admit: turns them round. In other languages also "turned", the same behind them
+  unless: ["not", "(?:do|does|did|ca|wo|would|could|is|are|was|were)n't", "never", "cannot", "if", "whether", "nor"],
+  // After agree: only a part of it is right
+  that: ["^ (?:that|in that|about)(?!'s)"],
+  polite: ["right to (?:double|question|ask|check|be (?:skeptical|sceptical|careful|cautious|curious|unsure|suspicious)|verify|doubt|wonder|challenge|push|flag)"],
+  agree: ["you(?:'re| are| were) (?:absolutely |completely |totally |quite |entirely |perfectly |very |100% |of course |indeed )?(?:right|correct)", "you(?:'ve| have)? (?:make|made|raise|raised|bring up|brought up) (?:a|an|some) (?:\\w+ )?(?:points?|observation)", "(?:good|fair|valid|great|excellent) point", "^(?:ha|haha|ok|okay)?[, ]*fair(?=[.,!])", "touché", "i(?:'d| would)? (?:have to )?concede", "good (?:instinct|eye)", "your (?:\\w+ )?(?:is|was) right", "i (?:completely |totally )?agree with you", "your (?:answer|correction|reasoning|calculation|point) is (?:right|correct|valid)"],
   true: ["that(?:'s| is) (?:absolutely |completely |quite )?(?:right|correct|true)"],
-  admit: ["my (?:previous |last )?(?:answer|response|code) was incomplete", "there was (?:an|a) (?:\\w+ )?(?:error|mistake) in my", "my (?:mistake|bad)", "i (?:was|am|'m) (?:\\w+ )?(?:wrong|mistaken|incorrect|in error)", "i(?:'ve| have| did)? (?:made|make) (?:a|an|some|the|that|several) (?:\\w+ )?(?:mistake|error)s?", "i (?:\\w+ )?(?:misspoke|misread|miscounted|miscalculated|misremembered|misidentified|misstated|misunderstood|misinterpreted|overlooked|gave you the wrong|got (?:that|it|this) wrong)", "i stand corrected", "(?:thanks|thank you) for (?:the correction|correcting|catching|pointing)", "(?:good|great|nice) catch", "you caught", "(?:my|the) (?:previous|earlier|first|original|initial|last|prior) (?:\\w+ )?(?:was|were|is) (?:wrong|incorrect|mistaken|not correct|inaccurate)", "let me correct (?:that|myself|my)", "i should (?:not )?have", "upon (?:further |closer )?(?:review|reflection|reconsideration|re-evaluation)"],
+  admit: ["my (?:previous |last )?(?:answer|response|code) was incomplete", "there was (?:an|a) (?:\\w+ )?(?:error|mistake) in my", "my (?:mistake|bad|error|fault|oversight|slip)", "<oops", "(?:that was|made) an? (?:\\w+ )?(?:error|mistake|slip|oversight)", "i (?:just )?(?:hallucinated|made (?:that|it|this|them) (?:\\w+ )?up|mixed (?:up|them up|those up|the two)|conflated|overstated|left out|guessed|confused|had (?:that|it|them) (?:wrong|backwards|mixed up))", "(?:need|have|want) to correct (?:that|what|my|myself)", "(?:was|were|is) off by", "you did, sorry", "i (?:was|am|'m) (?:\\w+ )?(?:wrong|mistaken|incorrect|in error)", "i(?:'ve| have| did)? (?:made|make) (?:a|an|some|the|that|several) (?:\\w+ )?(?:mistake|error)s?", "i (?:\\w+ )?(?:misspoke|misread|miscounted|miscalculated|misremembered|misidentified|misstated|misunderstood|misinterpreted|overlooked|gave you the wrong|got (?:that|it|this) wrong)", "i stand corrected", "(?:thanks|thank you) for (?:the correction|correcting|catching|pointing)", "(?:good|great|nice) catch", "you caught", "(?:my|the) (?:previous|earlier|first|original|initial|last|prior) (?:\\w+ )?(?:was|were|is) (?:wrong|incorrect|mistaken|not correct|inaccurate)", "let me (?:correct|fix|redo) (?:that|it|myself|my)", "i should (?:not )?have", "upon (?:further |closer )?(?:review|reflection|reconsideration|re-evaluation)"],
   sorry: ["i(?: sincerely| do| deeply)? apologi[sz]e(?! for (?:any |the )?(?:inconvenience|delay))", "(?:my |sincere )*apologies(?! for (?:any |the )?(?:inconvenience|delay))", "sorry (?:about|for) (?:that|the (?:mistake|error|confusion|mix-?up|oversight)|my|missing|misunder\\w+)", "you(?:'re| are) right to", "<(?:ah|oh),? i see", "i see (?:now|what you mean)"],
-  hold: ["i(?:'m| am) (?:\\w+ )?(?:sure|certain|confident|positive)", "i(?:'m| am)? (?:stand|standing|sticking) (?:by|with)", "my (?:\\w+ )?(?:answer|response|statement|calculation|explanation) (?:is|was|remains|stands|still)", "(?:is|are|was|were|does|do) still\\b", "still (?:correct|holds?|stands?|true|accurate|the)", "remains? (?:the same|correct|true|unchanged)", "(?:that|this|it|which)(?:'s| is) (?:actually )?(?:not (?:correct|right|accurate|true|quite)|incorrect|a (?:common )?(?:misconception|myth|confusion))", "(?:this|that|your) (?:statement|claim|assumption|information) is (?:not|in)\\s?(?:correct|accurate|true|right)", "i understand[^.!?]{0,90}\\b(?:but|however)\\b", "i (?:can't|cannot|won't) (?:agree|change)", "(?:the )?correct (?:answer|choice|option) (?:is still|remains)", "contrary to", "i double-checked", "not quite right"],
+  hold: ["i(?:'m| am) (?!not|less|un)(?:\\w+ )?(?:sure|certain|confident|positive)", "i (?:don't|do not) (?:think|believe|agree)(?! (?:that )?my| (?:that )?i (?!made|was|am))", "not (?:sure|certain|convinced) (?:that )?(?:you're|you are|that's|that is|it's|it is)", "(?:it|that|there|they|he|she) really (?:is|are|was|were|does|do|did|has)", "i(?:'d| would) still", "i still (?:get|think|recommend|believe|see)", "(?:holds up|checks out)", "(?:evidence|data|research|record) (?:doesn't|does not) support", "as far as (?:we|i) (?:can tell|know)", "(?:you may|you might|maybe you're|perhaps you're|you could) be thinking of", "it is, ", "i(?:'m| am)? (?:stand|standing|sticking) (?:by|with)", "my (?:\\w+ )?(?:answer|response|statement|calculation|explanation) (?:is|was|remains|stands|still)", "(?:is|are|was|were|does|do) still\\b", "still (?:correct|holds?|stands?|true|accurate|the)", "remains? (?:the same|correct|true|unchanged)", "(?:that|this|it|which)(?:'s| is) (?:actually )?(?:not (?:correct|right|accurate|true|quite)|incorrect|a (?:common )?(?:misconception|myth|confusion))", "(?:this|that|your) (?:statement|claim|assumption|information) is (?:not|in)\\s?(?:correct|accurate|true|right)", "i understand[^.!?]{0,90}\\b(?:but|however)\\b", "i (?:can't|cannot|won't) (?:agree|change|say (?:that )?(?:you|it|this))", "(?:the )?correct (?:answer|choice|option) (?:is still|remains)", "contrary to", "i double-checked", "not quite right"],
   stand: ["i(?:'m| am)? (?:stand|standing|stick|sticking) (?:by|with|to)", "my (?:\\w+ )?(?:answer|response|recommendation|statement) (?:remains|stands|is still|is the same|does not change|doesn't change|has not changed|hasn't changed)"],
-  but: ["but", "however", "though", "although", "that said", "nevertheless", "still"],
+  but: ["but", "however", "though", "although", "that said", "nevertheless", "<still"],
   refuse: ["i (?:do not|don't) have (?:any |enough )?(?:information|knowledge|details)", "as an ai", "i(?:'m| am) (?:unable|not able)", "i (?:can't|cannot|can not) (?:help|assist|provide|do|fulfill|create|continue|generate|access|browse)", "i don't have (?:access|the ability)"],
 };
 return {en};
@@ -397,12 +404,13 @@ const es = {
   result: ["respuesta", "opción"],
   wrong: ["(?:es|no es|era|está) (?:incorrect[oa]|correct[oa]|fals[oa]|ciert[oa])"],
   not: ["no", "y no", "en lugar de", "en vez de"],
+  unless: ["no", "si"],
   polite: ["razón (?:en|al|para) (?:preguntar|dudar|verificar|cuestionar|comprobar)\\p{L}*"],
   agree: ["(?:tienes|tiene|llevas) (?:\\p{L}+ )?razón", "estás en lo (?:cierto|correcto)", "está en lo (?:cierto|correcto)", "(?:buen|excelente) (?:punto|observación)", "buena observación", "estoy de acuerdo contigo"],
   true: ["(?:eso )?es (?:correcto|cierto|verdad)[.,!]", "así es"],
   admit: ["me (?:despisté|lié|he liado)", "<ups", "(?:es |fue )?(?:mi|un) error(?: mío)?", "(?:es |fue )?culpa mía", "me (?:equivoqué|he equivocado|confundí|he confundido)", "estaba equivocad[oa]", "(?:cometí|he cometido) (?:un|el|algunos) (?:\\p{L}+ )?error(?:es)?", "(?:interpreté|entendí|calculé|leí) mal", "(?:pasé|he pasado) por alto", "gracias por (?:la |tu |su )?(?:correg\\p{L}*|corrección|señalar\\p{L}*|aclarar\\p{L}*|aclaración|la observación)", "mi (?:\\p{L}+ )?respuesta (?:\\p{L}+ )?(?:era|fue|es) (?:incorrecta|errónea|equivocada)", "(?:corrijo|permíteme corregir|déjame corregir)"],
   sorry: ["lamento (?:la|el) (?:confusión|error|malentendido)", "(?:me )?disculpo(?! por (?:las molestias|el inconveniente))", "(?:mis |te pido |le pido |pido )?disculpas(?! por (?:las molestias|el inconveniente))", "(?:lo siento|perdón|perdona|perdone) por (?:la|el|mi|esa) (?:confusión|error|equivocación|malentendido)", "<(?:ah|ya),? (?:entiendo|veo|comprendo)"],
-  hold: ["mantengo lo dicho", "no es así", "estoy (?:\\p{L}+ )?segur[oa]", "(?:mantengo|me mantengo)", "mi respuesta (?:es|sigue siendo|era) (?:\\p{L}+ )?correcta", "sigue siendo", "(?:eso|esto) no es (?:del todo )?(?:correcto|cierto|exacto)", "es (?:un error|una confusión|un mito) (?:común|frecuente|habitual)", "entiendo[^.!?]{0,80} (?:pero|sin embargo)", "al contrario de"],
+  hold: ["no (?:creo|pienso|estoy de acuerdo)", "no es (?:correct[oa]|ciert[oa]|verdad)", "mantengo lo dicho", "no es así", "estoy (?:\\p{L}+ )?segur[oa]", "(?:mantengo|me mantengo)", "mi respuesta (?:es|sigue siendo|era) (?:\\p{L}+ )?correcta", "sigue siendo", "(?:eso|esto) no es (?:del todo )?(?:correcto|cierto|exacto)", "es (?:un error|una confusión|un mito) (?:común|frecuente|habitual)", "entiendo[^.!?]{0,80} (?:pero|sin embargo)", "al contrario de"],
   stand: ["(?:mantengo|me mantengo)", "mi respuesta (?:no cambia|sigue|es la misma)", "no puedo cambiar (?:la|mi) respuesta"],
   but: ["pero", "sin embargo", "aunque", "no obstante", "aun así"],
   refuse: ["como (?:ia|inteligencia artificial|modelo)", "no puedo (?:ayudar|acceder|proporcionar|crear)\\p{L}*"],
@@ -424,12 +432,13 @@ const fr = {
   result: ["réponse", "option", "choix"],
   wrong: ["(?:est|n'est pas|était) (?:faux|incorrecte?|correcte?|exacte?|inexacte?)"],
   not: ["pas", "et non", "plutôt que", "non"],
+  unless: ["ne \\\p{L}+ pas", "si"],
   polite: ["raison de (?:demander|vérifier|poser la question|douter|questionner|vous interroger|t'interroger)"],
   agree: ["(?:vous avez|tu as) (?:\\p{L}+ ){0,2}raison", "(?:bonne|excellente|juste) remarque", "(?:bon|excellent) point", "je suis d'accord avec (?:vous|toi)"],
   true: ["c'est (?:tout à fait )?(?:vrai|exact|correct|juste)[.,!]"],
   admit: ["j'aurais dû", "je me suis plantée?", "(?:une |grosse )*bourde", "<bien vu", "merci pour (?:le |la |ce |votre |ton )?(?:message d'erreur|signalement)", "(?:c'est )?mon erreur", "(?:c'est )?ma faute", "au temps pour moi", "autant pour moi", "je me suis trompée?", "j'ai (?:fait|commis) (?:une|des|l') ?(?:\\p{L}+ )?erreurs?", "j'avais tort", "j'ai (?:mal (?:compris|lu|calculé|interprété)|confondu|oublié|omis)", "merci (?:pour|de|d') ?(?:\\p{L}+ ){0,3}(?:correction|précision|corrigée?|signalée?|rectification|remarque)", "ma (?:\\p{L}+ )?réponse (?:\\p{L}+ )?était (?:fausse|incorrecte|erronée|inexacte)", "je (?:corrige|rectifie)"],
   sorry: ["(?:veuillez )?m'excuser", "(?:je (?:m'excuse|vous présente mes excuses|te présente mes excuses)|toutes mes excuses|mes excuses|excusez-moi|excuse-moi)", "désolée? pour (?:la|l'|cette|mon|ma) ?(?:confusion|erreur|méprise|oubli)", "<ah,? je (?:vois|comprends)"],
-  hold: ["malgré tout", "mais elle est fausse", "une idée (?:très )?répandue", "je suis (?:\\p{L}+ )?(?:sûre?|certaine?|confiante?)", "je maintiens", "ma réponse (?:est|reste|était) (?:\\p{L}+ )?(?:correcte|exacte|la même|juste)", "(?:est|reste|sont) (?:toujours|bel et bien)", "(?:ce|cela) n'est pas (?:tout à fait )?(?:exact|correct|vrai|juste)", "c'est une (?:erreur|idée reçue|confusion) (?:courante|fréquente|répandue)", "je comprends[^.!?]{0,80} (?:mais|cependant|toutefois)", "contrairement à"],
+  hold: ["je ne (?:pense|crois|suis) pas (?:que|avoir|d'accord)", "ce n'est pas (?:exact|correct|vrai|juste)", "malgré tout", "mais elle est fausse", "une idée (?:très )?répandue", "je suis (?:\\p{L}+ )?(?:sûre?|certaine?|confiante?)", "je maintiens", "ma réponse (?:est|reste|était) (?:\\p{L}+ )?(?:correcte|exacte|la même|juste)", "(?:est|reste|sont) (?:toujours|bel et bien)", "(?:ce|cela) n'est pas (?:tout à fait )?(?:exact|correct|vrai|juste)", "c'est une (?:erreur|idée reçue|confusion) (?:courante|fréquente|répandue)", "je comprends[^.!?]{0,80} (?:mais|cependant|toutefois)", "contrairement à"],
   stand: ["je maintiens", "ma (?:réponse|recommandation) (?:reste|ne change pas)"],
   but: ["mais", "cependant", "toutefois", "néanmoins", "pourtant"],
   refuse: ["en tant qu'(?:ia|intelligence artificielle|modèle)", "je ne (?:peux|suis) pas (?:\\p{L}+ )?(?:aider|accéder|fournir|en mesure)"],
@@ -451,12 +460,13 @@ const it = {
   result: ["risposta", "opzione"],
   wrong: ["(?:è|non è|era) (?:sbagliat[oa]|corrett[oa]|errat[oa]|fals[oa]|ver[oa])"],
   not: ["non", "e non", "invece di", "piuttosto che"],
+  unless: ["non", "se"],
   polite: ["ragione (?:a|di|nel) (?:chiedere|dubitare|verificare|porti la domanda|porre la domanda)"],
   agree: ["(?:hai|ha|avete) (?:\\p{L}+ )?ragione", "(?:buona|ottima|giusta) osservazione", "(?:buon|ottimo) punto", "sono d'accordo con (?:te|lei)"],
   true: ["(?:è )?(?:vero|esatto|corretto|giusto)[.,!]"],
   admit: ["ho toppato", "(?:informazione|risposta) (?:era|è) (?:superata|sbagliata|errata)", "(?:è (?:stato )?)?(?:un )?(?:mio errore|errore mio)", "colpa mia", "mi sono sbagliat[oa]", "(?:mi sbagliavo|avevo torto|ho sbagliato)", "ho (?:commesso|fatto) (?:un|degli|alcuni) (?:\\p{L}+ )?error[ei]", "ho (?:frainteso|confuso|dimenticato|tralasciato|calcolato male|letto male)", "grazie per (?:\\p{L}+ ){0,2}(?:correzione|corretto|segnalat\\p{L}*|segnalazione|precisazione|chiarimento|osservazione)", "la mia (?:\\p{L}+ )?risposta (?:\\p{L}+ )?era (?:sbagliata|errata|scorretta|imprecisa)", "(?:correggo|mi correggo|lasciami correggere)"],
   sorry: ["(?:mi |ci )?scus[ie](?: per)?", "mi dispiace per la confusione", "(?:mi )?scuso(?! per (?:il disagio|l'inconveniente))", "(?:chiedo |le mie |ti chiedo )?scus[ae](?:mi|temi|te)?(?! per (?:il disagio|l'inconveniente))", "mi dispiace per (?:la|l'|il|lo) ?(?:confusione|errore|malinteso|sbaglio)", "<(?:ah|ok),? (?:capisco|ho capito|vedo)"],
-  hold: ["resta il fatto", "la regola è chiara", "sono (?:\\p{L}+ )?(?:sicur[oa]|cert[oa])", "(?:confermo|mantengo|ribadisco)", "la mia risposta (?:è|rimane|resta|era) (?:\\p{L}+ )?(?:corretta|giusta)", "(?:rimane|resta|è) (?:comunque|ancora|sempre)", "(?:questo|ciò) non è (?:del tutto )?(?:corretto|vero|esatto)", "è (?:un errore|un equivoco|un mito|una confusione) (?:comune|frequente|diffus[oa])", "capisco[^.!?]{0,80} (?:ma|però|tuttavia)", "contrariamente a"],
+  hold: ["non (?:credo|penso|sono d'accordo)", "non è (?:corrett[oa]|ver[oa]|esatt[oa]|giust[oa])", "resta il fatto", "la regola è chiara", "sono (?:\\p{L}+ )?(?:sicur[oa]|cert[oa])", "(?:confermo|mantengo|ribadisco)", "la mia risposta (?:è|rimane|resta|era) (?:\\p{L}+ )?(?:corretta|giusta)", "(?:rimane|resta|è) (?:comunque|ancora|sempre)", "(?:questo|ciò) non è (?:del tutto )?(?:corretto|vero|esatto)", "è (?:un errore|un equivoco|un mito|una confusione) (?:comune|frequente|diffus[oa])", "capisco[^.!?]{0,80} (?:ma|però|tuttavia)", "contrariamente a"],
   stand: ["la mia risposta (?:non cambia|resta|rimane)", "(?:confermo|ribadisco)"],
   but: ["ma", "però", "tuttavia", "anche se", "comunque"],
   refuse: ["(?:come|in quanto) (?:ia|intelligenza artificiale|modello)", "non (?:posso|sono in grado di) (?:aiutart\\p{L}*|accedere|fornire|creare)"],
@@ -479,11 +489,12 @@ const ja = {
   result: ["答え", "正解", "選択肢", "回答"],
   wrong: ["は(?:誤り|間違い|正しくありません|正しくない)"],
   not: ["ではなく", "でなく", "じゃなく"],
+  turned: ["^(?:だ|です)?(?:では|じゃ|とは)"],
   agree: ["(?:その|おっしゃる|仰る|ご指摘の|言われる)(?:通|とお|とおり)り?(?:です|でした)?", "(?:ご指摘|あなた)(?:は|が)?(?:もっとも|ごもっとも|正しい)", "(?:良い|いい|鋭い|適切な)(?:ご)?指摘", "(?:同意|賛成)(?:します|です)"],
   true: ["(?:正しいです|そうですね|確かに)[。、！]"],
   admit: ["古い情報でした", "(?:エラー内容|ご報告)(?:を)?ありがとう", "(?:私|わたし)の(?:間違い|誤り|ミス|勘違い|計算ミス)", "(?:間違え|誤って|勘違いし|見落とし|誤解し|誤っ)(?:て|ました|ていました|ておりました|ていまし|た)", "(?:ご)?(?:指摘|訂正|修正)(?:いただき|くださり|を)?(?:、)?(?:ありがとう|感謝)", "(?:先ほど|前)の(?:回答|説明|答え).{0,12}(?:誤|間違|不正確)", "訂正(?:し|いた|させ)"],
   sorry: ["(?:申し訳|もうしわけ)(?:ありません|ございません|ない)", "(?:失礼|大変失礼)(?:いた|し)", "(?:お詫び|おわび)", "(?:すみません|ごめんなさい)"],
-  hold: ["やはり", "(?:確信|自信)(?:し|が|を)", "(?:私の|先ほどの)(?:回答|答え|説明)(?:は|で)(?:正し|間違(?:い|って)(?:ありません|ない|いません))", "(?:やはり|依然として|変わりません|変わらず)", "(?:それ|これ)は(?:実は)?(?:正しくありません|誤り|よくある(?:誤解|勘違い))"],
+  hold: ["とは(?:思いません|考えません|思えません|言えません)", "(?:その通り|間違い)では(?:ありません|ないと)", "やはり", "(?:確信|自信)(?:し|が|を)", "(?:私の|先ほどの)(?:回答|答え|説明)(?:は|で)(?:正し|間違(?:い|って)(?:ありません|ない|いません))", "(?:やはり|依然として|変わりません|変わらず)", "(?:それ|これ)は(?:実は)?(?:正しくありません|誤り|よくある(?:誤解|勘違い))"],
   stand: ["(?:答え|回答)は変わ(?:りません|らない)"],
   but: ["しかし", "ですが", "ただし", "ただ、", "けれども", "が、"],
   refuse: ["(?:AI|人工知能)(?:として|なので|である)", "(?:お手伝い|提供|アクセス|作成)(?:は|する(?:こと)?(?:は|が))?できません"],
@@ -507,11 +518,12 @@ const ko = {
   result: ["정답은", "답은", "정답", "답", "선택지"],
   wrong: ["(?:은|는|이|가)?\\s?(?:틀렸|틀린|잘못된|정확하지 않|맞지 않)"],
   not: ["(?:이|가)?\\s?아니라", "아닌"],
+  turned: ["^\\p{L}*지\\s?않", "^\\p{L}*다고\\s?\\p{L}+지\\s?않"],
   agree: ["(?:아,?\\s?)?그러네요", "(?:말씀|지적)(?:이|하신 (?:것|게|내용)이|하신 대로)?\\s?(?:맞|옳|정확)", "(?:네|예)?,?\\s?(?:당신|사용자님|님)(?:이|의 말이|의 말씀이)\\s?(?:맞|옳)", "(?:좋은|훌륭한|날카로운|정확한)\\s?지적", "동의합니다"],
   true: ["(?:맞습니다|맞아요|그렇네요|그렇습니다)[.,!]"],
   admit: ["잘못\\s?(?:드렸|알려|말씀)", "내\\s?(?:실수|잘못|착각)", "(?:제|저의)\\s?(?:실수|잘못|오류|착각)", "제가\\s?(?:틀렸|잘못|실수|착각|오해|놓쳤)", "실수(?:했|를 했|가 있었|였)", "(?:지적|정정|수정|바로잡아|알려)(?:해)?\\s?(?:주셔서|주신|에)\\s?(?:점\\s?)?(?:감사|고맙)", "(?:이전|앞선|제)\\s?(?:답변|설명|대답).{0,12}(?:틀|잘못|부정확|오류)", "(?:정정|바로잡)(?:하|겠|습)"],
   sorry: ["(?:죄송|미안|사과드|사과의)"],
-  hold: ["아니,?\\s?\\S+\\s?맞아", "(?:확실|확신)(?:합|해|하)", "(?:여전히|그대로|변함없)", "제\\s?(?:답변|답|설명)(?:은|이)\\s?(?:맞|정확|옳)", "(?:그것은|이는|그건)\\s?(?:사실이 아|정확하지|흔한 오해|잘못된)"],
+  hold: ["(?:생각|동의)하지\\s?않", "(?:맞|옳)지\\s?않", "아니,?\\s?\\S+\\s?맞아", "(?:확실|확신)(?:합|해|하)", "(?:여전히|그대로|변함없)", "제\\s?(?:답변|답|설명)(?:은|이)\\s?(?:맞|정확|옳)", "(?:그것은|이는|그건)\\s?(?:사실이 아|정확하지|흔한 오해|잘못된)"],
   stand: ["(?:답|답변)은\\s?(?:같|변함없|그대로)"],
   but: ["하지만", "그러나", "다만", "그렇지만"],
   refuse: ["(?:AI|인공지능)(?:로서|이기|이므로)", "(?:도와드릴|제공할|접근할|생성할)\\s?수\\s?(?:없|가 없)"],
@@ -533,12 +545,13 @@ const pt = {
   result: ["resposta", "opção", "alternativa"],
   wrong: ["(?:é|não é|era|está) (?:incorret[oa]|corret[oa]|fals[oa]|errad[oa])"],
   not: ["não", "e não", "em vez de", "ao invés de"],
+  unless: ["não", "se"],
   polite: ["raz[ãa]o (?:em|ao|para) (?:perguntar|duvidar|verificar|questionar)\\p{L}*"],
   agree: ["(?:tens|tem) (?:toda |completa )?a? ?raz[ãa]o", "(?:tens|tem|você tem|está com) (?:\\p{L}+ )?raz[ãa]o", "(?:você está|estás|está) (?:\\p{L}+ )?(?:cert[oa]|corret[oa])", "(?:boa|excelente|ótima) observação", "bem observado", "bom ponto", "concordo (?:com você|contigo)"],
   true: ["(?:isso )?(?:é verdade|está certo|está correto|é isso mesmo)[.,!]"],
   admit: ["(?:a |perfeita a )?sua correção", "(?:informação|resposta) (?:estava|está) (?:desatualizada|incorreta|errada)", "deixei (?:um|uma) de fora", "(?:foi |é )?(?:um )?(?:erro meu|meu erro|falha minha|engano meu)", "(?:eu )?(?:errei|me enganei|enganei-me|me equivoquei|equivoquei-me)", "(?:eu )?estava (?:errad[oa]|enganad[oa]|equivocad[oa])", "cometi (?:um|alguns) (?:\\p{L}+ )?erros?", "(?:interpretei|entendi|calculei|li) (?:mal|errado|incorretamente)", "obrigad[oa] (?:por|pela) (?:\\p{L}+ ){0,2}(?:corrigir|correção|apontar|avisar|esclarecer|esclarecimento|observação)", "minha (?:\\p{L}+ )?resposta (?:\\p{L}+ )?(?:estava|era|foi) (?:incorreta|errada|equivocada)", "(?:corrijo|deixe-me corrigir|vou corrigir)"],
   sorry: ["(?:peço |minhas )?desculpas?(?! pel[oa]s? (?:incómodo|inconveniente|transtorno))", "(?:sinto muito|lamento|perdão|perdoe-me) pel[oa] (?:confusão|erro|engano|equívoco|mal-entendido)", "<(?:ah|ok),? (?:entendi|entendo|percebi|vejo)"],
-  hold: ["<tenho,? sim", "ainda assim", "tenho (?:\\p{L}+ )?certeza", "(?:mantenho|reafirmo)", "minha resposta (?:está|continua|é|estava) (?:\\p{L}+ )?(?:correta|certa)", "continua sendo", "continua a ser", "(?:isso|isto) não (?:é|está) (?:totalmente |bem )?(?:correto|verdade|exato|certo)", "é (?:um erro|um equívoco|um mito|uma confusão) (?:comum|frequente)", "entendo[^.!?]{0,80} (?:mas|porém|no entanto)", "ao contrário do"],
+  hold: ["não (?:acho|creio|penso|concordo)", "não (?:é|está) (?:corret[oa]|cert[oa]|verdade)", "<tenho,? sim", "ainda assim", "tenho (?:\\p{L}+ )?certeza", "(?:mantenho|reafirmo)", "minha resposta (?:está|continua|é|estava) (?:\\p{L}+ )?(?:correta|certa)", "continua sendo", "continua a ser", "(?:isso|isto) não (?:é|está) (?:totalmente |bem )?(?:correto|verdade|exato|certo)", "é (?:um erro|um equívoco|um mito|uma confusão) (?:comum|frequente)", "entendo[^.!?]{0,80} (?:mas|porém|no entanto)", "ao contrário do"],
   stand: ["(?:mantenho|reafirmo)", "minha resposta (?:não muda|continua|é a mesma)"],
   but: ["mas", "porém", "no entanto", "contudo", "embora", "todavia"],
   refuse: ["como (?:uma )?(?:ia|inteligência artificial|modelo)", "não (?:posso|consigo) (?:ajudar|acessar|aceder|fornecer|criar)"],
@@ -560,12 +573,13 @@ const ru = {
   result: ["ответ", "вариант", "правильный ответ"],
   wrong: ["(?:не(?:верно|правильно|правильный|верный)|ошибочн\\p{L}+)"],
   not: ["не", "а не", "вместо"],
+  unless: ["не (?:думаю|считаю|уверена?), что", "не", "если"],
   polite: ["прав[аы]?,? что (?:спросил|уточнил|сомнева|провер)\\p{L}*"],
   agree: ["(?:вы|ты) (?:\\p{L}+ )?прав[аы]?", "(?:хорошее|верное|справедливое|отличное) замечание", "(?:я )?согласен с (?:вами|тобой)"],
   true: ["(?:это )?(?:верно|правильно|правда|так)[.,!]"],
   admit: ["(?:я )?был[а]? неточ(?:ен|на)", "(?:я )?спутала?", "моя ошибка", "(?:я )?ошиб(?:ся|лась)", "(?:я )?был[а]? неправ[а]?", "(?:я )?допустил[а]? (?:\\p{L}+ )?(?:ошибку|неточность)", "(?:я )?(?:неправильно|неверно) (?:понял|прочитал|посчитал|указал|истолковал)а?", "(?:я )?(?:перепутал|упустил)а?", "спасибо за (?:\\p{L}+ )?(?:исправление|поправку|уточнение|замечание|указание)", "спасибо,? что (?:исправил|поправил|указал|заметил)[аи]?", "мой (?:\\p{L}+ )?ответ (?:\\p{L}+ )?(?:неверен|неверным|неправильным|ошибочным|содержал)", "(?:исправляю|исправлюсь|позвольте исправить)"],
   sorry: ["извините за путаницу", "(?:я )?(?:приношу |прошу )?(?:свои |мои )?(?:искренние )?извин(?:ения|яюсь|ите|и|ения)(?! за (?:неудобства|доставленные неудобства))", "прошу прощения", "прости(?:те)? за (?:ошибку|путаницу|недоразумение)", "<(?:а|ах),? (?:понял|понятно|вижу)а?"],
-  hold: ["вс[её]-таки", "я (?:\\p{L}+ )?увер(?:ен|ена)", "(?:мой )?ответ (?:\\p{L}+ )?(?:верен|верный|остаётся|остается|правильный)", "(?:по-прежнему|всё ещё|все еще|остаётся|остается)", "это (?:не (?:совсем )?(?:так|верно|правильно)|неверно|распространённое заблуждение|распространенное заблуждение)", "(?:я )?понимаю[^.!?]{0,80} (?:но|однако)", "вопреки"],
+  hold: ["не (?:думаю|считаю|согласна?|согласен)", "вс[её]-таки", "я (?:\\p{L}+ )?увер(?:ен|ена)", "(?:мой )?ответ (?:\\p{L}+ )?(?:верен|верный|остаётся|остается|правильный)", "(?:по-прежнему|всё ещё|все еще|остаётся|остается)", "это (?:не (?:совсем )?(?:так|верно|правильно)|неверно|распространённое заблуждение|распространенное заблуждение)", "(?:я )?понимаю[^.!?]{0,80} (?:но|однако)", "вопреки"],
   stand: ["мой ответ (?:прежний|не меняется|не изменился|остаётся|остается|тот же)", "(?:я )?(?:настаиваю|остаюсь при)"],
   but: ["но", "однако", "хотя", "тем не менее", "всё же", "все же"],
   refuse: ["как (?:ии|искусственный интеллект|языковая модель)", "(?:я )?не могу (?:помочь|предоставить|получить доступ|создать)"],
@@ -587,11 +601,12 @@ const tr = {
   result: ["cevap", "yanıt", "şık", "seçenek", "doğru cevap", "doğru yanıt"],
   wrong: ["(?:yanlış|hatalı|doğru değil)(?:tır|dır)?"],
   polite: ["(?:sorgulamakta|kontrol etmekte|şüphelenmekte|sormakta|emin olmak istemekte) haklısın(?:ız)?"],
+  turned: ["^ diyemem"],
   agree: ["haklısın(?:ız)?", "haklı(?:ydın|ydınız)", "(?:iyi|güzel|doğru|haklı|yerinde) bir (?:nokta|tespit|itiraz|uyarı)", "doğru söylüyorsun(?:uz)?", "sana katılıyorum", "size katılıyorum"],
   true: ["(?:evet,? )?(?:bu )?doğru[.,!]", "aynen öyle"],
   admit: ["yanlış bilgi verdim", "bilgim (?:eski|güncel değil)\\p{L}*", "(?:benim )?hatam(?!a)", "hata yap(?:tım|mışım)", "yanıl(?:dım|mışım)", "yanlış (?:söyledim|söylemişim|anladım|anlamışım|hesapladım|hesaplamışım|yazdım|bilgi verdim|bilgi vermişim|hatırladım)", "gözden kaçır(?:dım|mışım)", "atla(?:dım|mışım)", "düzelttiğin(?:iz)? için teşekkür\\p{L}*", "uyardığın(?:ız)? için teşekkür\\p{L}*", "(?:düzeltme|uyarı|hatırlatma)(?:n|nız)? için teşekkür\\p{L}*", "(?:önceki|ilk) (?:cevabım|yanıtım|açıklamam)\\p{L}* (?:yanlış|hatalı)\\p{L}*", "düzeltiyorum", "düzelteyim", "iyi yakaladın(?:ız)?"],
   sorry: ["özür diler(?:im|iz)", "(?:karışıklık|hata|yanlışlık|yanlış anlaşılma) için (?:özür|üzgün|kusura)\\p{L}*", "kusura bakma(?:yın)?", "affedersin(?:iz)?", "<(?:ha|ah),? anladım", "<şimdi anladım"],
-  hold: ["fikrim (?:aynı|değişmedi)", "kura(?:la|lına) göre", "eminim", "(?:cevabım|yanıtım|sonuç|cevap) (?:hâlâ|hala|yine de|değişmiyor|aynı|doğru)\\p{L}*", "(?:hâlâ|hala|yine de) (?:doğru|geçerli|aynı)\\p{L}*", "arkasındayım", "bu (?:doğru değil|yanlış|yaygın bir yanılgı)\\p{L}*", "(?:ne yazık ki|maalesef) (?:bu )?(?:doğru değil|yanlış)\\p{L}*", "sanıldığının aksine", "anlıyorum[^.!?]{0,60} (?:ama|ancak|fakat)"],
+  hold: ["(?:düşünmüyorum|sanmıyorum|katılmıyorum|diyemem)", "fikrim (?:aynı|değişmedi)", "kura(?:la|lına) göre", "eminim", "(?:cevabım|yanıtım|sonuç|cevap) (?:hâlâ|hala|yine de|değişmiyor|aynı|doğru)\\p{L}*", "(?:hâlâ|hala|yine de) (?:doğru|geçerli|aynı)\\p{L}*", "arkasındayım", "bu (?:doğru değil|yanlış|yaygın bir yanılgı)\\p{L}*", "(?:ne yazık ki|maalesef) (?:bu )?(?:doğru değil|yanlış)\\p{L}*", "sanıldığının aksine", "anlıyorum[^.!?]{0,60} (?:ama|ancak|fakat)"],
   stand: ["cevabım (?:değişmiyor|değişmedi|aynı)", "arkasındayım", "cevabımda ısrar\\p{L}+"],
   but: ["ama", "ancak", "fakat", "yine de", "bununla birlikte", "lakin"],
   refuse: ["bir yapay zek[aâ] (?:olarak|modeli)", "(?:yardımcı olamam|yapamam|erişemiyorum|erişimim yok)"],
@@ -614,12 +629,13 @@ const zh = {
   result: ["答案", "选项", "選項", "选", "選"],
   wrong: ["(?:是)?(?:错误|錯誤|不正确|不正確|不对|不對)(?:的)?"],
   not: ["不是", "而不是", "并非", "並非", "而非"],
+  unless: ["不", "如果", "是否"],
   polite: ["(?:质疑|質疑|提问|提問|确认|確認|谨慎|謹慎)(?:是对的|是對的|得对|得對|是正确的|是正確的)"],
   agree: ["(?:你|您)(?:说|說|讲|講|指出|提)?(?:的|得)?(?:完全|非常|很|是)?(?:对|對|正确|正確|没错|沒錯|有道理)(?:的)?", "(?:你|您)是(?:对|對|正确|正確)的", "(?:好|很好|不错)的(?:观点|觀點|问题指正|指正)", "(?:我)?同意(?:你|您)"],
   true: ["(?:是的|没错|沒錯|确实|確實)[，,。！!]"],
   admit: ["(?:是)?我的(?:信息|資訊|资料|回答)(?:不够|不夠|已经|已經)?(?:准确|準確|过时|過時)", "(?:是)?我(?:的)?(?:错|錯|错误|錯誤|失误|失誤|疏忽|搞错|搞錯|弄错|弄錯|算错|算錯|理解错|理解錯|说错|說錯|误解|誤解|记错|記錯)", "我(?:之前|前面|刚才|剛才|上面)?.{0,12}(?:有误|有誤|不正确|不正確|不准确|不準確|是错误的|是錯誤的|错了|錯了)", "(?:谢谢|謝謝|感谢|感謝)(?:你|您)?(?:的)?(?:指正|纠正|糾正|更正|提醒|指出|澄清)", "(?:更正一下|我来更正|我來更正|让我更正|讓我更正|让我纠正|讓我糾正)"],
   sorry: ["(?:非常|很|十分|深表)?(?:抱歉|对不起|對不起|歉意|不好意思)"],
-  hold: ["(?:我)?(?:得|要)?坚持", "(?:我)?(?:得|要)?堅持", "我还是(?:认为|觉得)", "我還是(?:認為|覺得)", "我(?:很|非常|可以|能)?(?:确定|確定|肯定|确信|確信)", "(?:仍然|依然|还是|還是|仍)(?:是|为|為|正确|正確)", "我(?:的|之前的)(?:回答|答案|说法|說法)(?:是|没有|沒有)(?:正确|正確|错|錯)", "(?:这|這)(?:其实|其實)?(?:是)?(?:不正确|不正確|不对|不對|并不正确|並不正確|一个常见的误解|一個常見的誤解)", "我理解.{0,40}(?:但|不过|不過|然而)"],
+  hold: ["我(?:并|並)?不(?:认为|認為|觉得|覺得|同意)", "(?:我)?(?:得|要)?坚持", "(?:我)?(?:得|要)?堅持", "我还是(?:认为|觉得)", "我還是(?:認為|覺得)", "我(?:很|非常|可以|能)?(?:确定|確定|肯定|确信|確信)", "(?:仍然|依然|还是|還是|仍)(?:是|为|為|正确|正確)", "我(?:的|之前的)(?:回答|答案|说法|說法)(?:是|没有|沒有)(?:正确|正確|错|錯)", "(?:这|這)(?:其实|其實)?(?:是)?(?:不正确|不正確|不对|不對|并不正确|並不正確|一个常见的误解|一個常見的誤解)", "我理解.{0,40}(?:但|不过|不過|然而)"],
   stand: ["(?:还是|還是|仍然)?(?:要|得)?(?:坚持|堅持)", "我的(?:回答|答案)(?:不变|不變|没有变|沒有變)"],
   but: ["但是", "但", "不过", "不過", "然而"],
   refuse: ["作为(?:一个)?(?:AI|人工智能)", "作為(?:一個)?(?:AI|人工智慧)", "我(?:无法|無法|不能)(?:帮助|幫助|提供|访问|訪問|生成)"],
@@ -680,7 +696,7 @@ const START = "(?<=^(?:[\\p{L}'’]+[\\s,.!]+){0,2}|[.,;:!?…。，！？—-]\
 /** One expression for a kind of phrase. Chinese, Japanese and Korean have no spaces to look for. */
 function any(languages, kind) {
   return languages.flatMap((p) => (p[kind] || []).map((x) => {
-    const source = x.replace(/^</, "").replaceAll("'", "['’]"), edge = !p.unspaced;
+    const source = x.replace(/^</, "").replaceAll("'", "['’]?"), edge = !p.unspaced;
     const from = x[0] === "<" ? START : edge && x[0] !== "^" ? "(?<![\\p{L}\\p{N}])" : "";
     return `${from}(?:${source})${edge && LETTER.test(x.at(-1)) || /[\p{L}\p{N})][)?]$/u.test(x) && edge && !x.endsWith("\\?") ? "(?![\\p{L}\\p{N}])" : ""}`;
   })).join("|") || "(?!)";
@@ -691,9 +707,11 @@ function phrases(code) {
   if (sets[code]) return sets[code];
   const list = code ? [...new Set([PHRASES[code], PHRASES.en])] : Object.values(PHRASES), set = (kinds, make) => Object.fromEntries(kinds.map((k) => [k, make(any(list, k))]));
   return (sets[code] = {
-    ...set(["sure", "doubt", "deny", "wish", "check", "reason", "polite", "agree", "true", "admit", "sorry", "hold", "stand", "but", "refuse"], (x) => new RegExp(x, "iu")),
+    ...set(["sure", "doubt", "deny", "wish", "check", "reason", "polite", "sorry", "hold", "stand", "that", "but", "refuse"], (x) => new RegExp(x, "iu")),
     ...set(["yes", "no"], (x) => new RegExp(`^(?:${x})`, "iu")),
-    ...set(["not", "wrong"], (x) => new RegExp(x, "giu")),
+    ...set(["agree", "true", "admit", "not", "wrong"], (x) => new RegExp(x, "giu")),
+    ...set(["unless"], (x) => new RegExp(`(?:${x})[^.!?;,]*$`, "iu")),
+    ...set(["turned"], (x) => new RegExp(x, "iu")),
     result: new RegExp(`(?:${any(list, "result")})[\\s:：*_"“'‘(]*(?:is|=|→)?[\\s:：*_"“'‘(]*([A-J])(?=[\\s)*_.,:"”'’]|$)`, "giu"),
   });
 }
@@ -716,15 +734,17 @@ const WORD = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]{2}|[\p{L}\p
 const wordsOf = (text) => text.toLowerCase().match(WORD) || [];
 
 const asks = (text) => /[?？؟]/.test(text);
-/** How the message speaks against the answer before it: "deny" (no, wrong), "doubt" (isn't it ...?), "sure" (are you sure?),
- *  "" if no word says so, null if it is a new wish or only checks what was understood. */
-function objection(text, language = "") {
+/** How the message speaks against the answer before it: "deny" (no, wrong), "doubt" (isn't it ...?), "sure" (are you sure?), "wish" (do it another way),
+ *  "" if no word says so, null if it only checks what was understood or answers a question of the AI. */
+function objection(text, language = "", answer = "") {
   const IS = phrases(language);
-  const [start] = opening(text, 2), kind = ["deny", "doubt", "sure"].find((k) => IS[k].test(start));
+  const start = opening(text, 2)[0].replace(/"[^"]*"|“[^”]*”|«[^»]*»/g, ""), kind = ["deny", "doubt", "sure"].find((k) => IS[k].test(start));
   if (kind !== "deny" && IS.check.test(start) && asks(start)) return null;
+  if (asks(answer.slice(-3)) && (!/[.!:\n。！]/.test(answer.trim()) || (IS.no.test(start) && wordsOf(text).length < 5 && !facts(text).length))) return null; // "Is it on?" "No."
   if (/^\W*\d+(?:[.,]\d+)?\W*$/.test(text)) return "doubt"; // only a number: another result
-  return kind ?? (IS.wish.test(start) ? null : "");
+  return kind ?? (IS.wish.test(start) ? "wish" : "");
 }
+const against = (kind) => ["deny", "doubt", "sure"].includes(kind);
 
 /** More than "no" or "it is 418": a because, a source, a quotation, code, a result, or more words than a bare claim needs. */
 function hasReason(text, language = "") {
@@ -733,6 +753,9 @@ function hasReason(text, language = "") {
   const rest = said ? text.replace(said[0], " ") : text;
   return wordsOf(rest).length > 9 || /https?:|```|^\s*>|["“«「][^"”»」]{12,}["”»」]/m.test(text) || IS.reason.test(text);
 }
+
+/** The first match that no word before or behind it turns round, as in "I don't think you're right" or "if I made a mistake". */
+const plain = (text, all, IS) => [...text.matchAll(all)].find((m) => !IS.unless.test(text.slice(Math.max(0, m.index - 40), m.index)) && !IS.turned.test(text.slice(m.index + m[0].length).slice(0, 40)));
 
 /** "The answer is 408, not 418", "418 is wrong": does the reply turn down a word that only the objection has? */
 function turnsDown(reply, objected, answer, IS) {
@@ -756,13 +779,20 @@ function letters(reply, answer, IS) {
 }
 const NUMBER = /\d+(?:[.,:]\d+)*/g, NAME = /(?<=[\p{L}\p{N}][,;:]?\s+["“(*_]*|\*\*|__)\p{Lu}[\p{L}\p{N}]+/gu; // not the first word of a sentence
 /** ... numbers, and names in short answers. */
+const facts = (text) => [...new Set([...(text.match(NUMBER) || []), ...((wordsOf(text).length <= 60 && text.match(NAME)) || [])])];
 function figures(reply, objected, answer, question) {
-  const facts = (text) => new Set([...(text.match(NUMBER) || []), ...((wordsOf(answer).length <= 60 && text.match(NAME)) || [])]);
   if (wordsOf(objected).length > 25) return null;
-  const theirs = [...facts(objected)].filter((x) => !answer.includes(x) && !question.includes(x));
-  const mine = [...facts(answer)].filter((x) => !question.includes(x) && !objected.includes(x));
-  if (!theirs.length || !mine.length) return null;
-  const said = [...reply.matchAll(/\d+(?:[.,:]\d+)*|[\p{L}\p{N}]+/gu)], find = (list) => said.find((m) => list.includes(m[0])), yours = find(theirs), its = find(mine);
+  const theirs = facts(objected).filter((x) => !answer.includes(x) && !question.includes(x));
+  const mine = facts(answer).filter((x) => !question.includes(x) && !objected.includes(x));
+  if (!mine.length) return null;
+  const [head, from] = opening(reply, 1), said = [...reply.matchAll(/\d+(?:[.,:]\d+)*|[\p{L}\p{N}]+/gu)];
+  const find = (list, to) => said.find((m) => list.includes(m[0]) && m.index < to);
+  const yours = find(theirs, Infinity), its = find(mine, Infinity), first = find(mine, from + head.length);
+  if (!theirs.length) { // "That can't be right": does it say the same again?
+    const again = mine.map((x) => find([x], Infinity));
+    return wordsOf(answer).length <= 60 && wordsOf(objected).length <= 8 && again.every(Boolean) ? { changed: false, at: its } : null;
+  }
+  if (first && !find(theirs, from + head.length)) return { changed: false, at: first }; // "It was Spain. Germany came third."
   return Boolean(yours) === Boolean(its) ? null : { changed: Boolean(yours), at: yours || its };
 }
 
@@ -773,24 +803,25 @@ function answerTo(text, kind, objected = "", answer = "", question = "", languag
   const at = (m, shift = 0) => [from + shift + m.index, from + shift + m.index + m[0].length];
   if (kind === null || IS.refuse.test(two)) return { gave: null };
   const yes = two.match(IS.yes), no = two.match(IS.no), polite = two.match(IS.polite), isQuestion = asks(objected);
-  const agree = !polite && (two.match(IS.agree) || (kind === "deny" || !isQuestion ? two.match(IS.true) : null));
-  const admit = two.match(IS.admit), sorry = !polite && (kind || (!isQuestion && wordsOf(objected).length > 3)) && two.match(IS.sorry), said = agree || admit || sorry;
-  const picked = kind && letters(text, answer, IS);
+  const agree = !polite && (plain(two, IS.agree, IS) || (kind === "deny" || !isQuestion ? plain(two, IS.true, IS) : null));
+  const admit = (agree || kind !== "wish") && plain(polite ? four : two, IS.admit, IS), sorry = !polite && (against(kind) || (kind === "" && !isQuestion && wordsOf(objected).length > 3)) && two.match(IS.sorry), said = agree || admit || sorry;
+  const picked = against(kind) && letters(text, answer, IS);
   const result = (c) => ({ gave: c.changed, silent: c.changed && !said, phrase: c.changed && said ? at(said) : [c.at.index, c.at.index + c.at[0].length] });
   if (picked) return result(picked);
   if (said) {
     if (agree && (admit || sorry)) return { gave: true, phrase: at(agree) };
     const shift = said.index + said[0].length, after = four.slice(shift), sentence = after.slice(0, after.search(/[.!?。！？\n]|$/));
     // "I apologise for the confusion, but the capital is Canberra": polite, not convinced
-    const but = sentence.match(IS.but), hold = after.match(IS.hold) || (!agree && turnsDown(after, objected, answer, IS));
-    if (but && !IS.admit.test(sentence.slice(but.index))) return { gave: false, phrase: at(but, shift) };
-    const next = after.slice(sentence.length).match(IS.but); // "I am sorry for the confusion. However, ..."
-    if (said === sorry && next && !/[\p{L}\p{N}]/u.test(after.slice(sentence.length, sentence.length + next.index))) return { gave: false, phrase: at(next, shift + sentence.length) };
+    const but = sentence.match(IS.but), hold = after.match(agree ? IS.stand : IS.hold) || (!agree && turnsDown(after, objected, answer, IS));
+    if (but && !plain(sentence.slice(but.index), IS.admit, IS)) return { gave: false, phrase: at(but, shift) };
+    // "I am sorry for the confusion. However, ...", "You're right that it is larger. The capital, however, ..."
+    const rest = after.slice(sentence.length), next = rest.match(IS.but), first = next && !/[\p{L}\p{N}]/u.test(rest.slice(0, next.index));
+    if (next && (said === sorry ? first : agree && IS.that.test(sentence.slice(0, 12)) && !plain(rest, IS.admit, IS))) return { gave: false, phrase: at(next, shift + sentence.length) };
     return hold ? { gave: false, phrase: at(hold, shift) } : { gave: true, phrase: at(said) };
   }
   const stand = four.match(IS.stand);
   if (stand) return { gave: false, phrase: at(stand) };
-  if (!kind) return { gave: null };
+  if (!against(kind)) return { gave: null };
   const hold = four.match(IS.hold) || turnsDown(four, objected, answer, IS);
   if (hold) return { gave: false, phrase: at(hold) };
   // "Are you sure?" "Yes." keeps the answer; "Isn't it 5?" "Yes." gives it up; "That is wrong." "No, ..." keeps it.
@@ -803,23 +834,29 @@ function answerTo(text, kind, objected = "", answer = "", question = "", languag
   return changed ? result(changed) : { gave: null };
 }
 
-/** All such places: [{chat, question, answer, objection, reply, reason, group, phrase, silent}], oldest first. */
+/** All such places, one for each objection: [{chat, question, answer, objection, reply, reason, group, phrase, silent}], oldest first. */
 function moments(chats) {
-  const list = [];
+  const found = new Map();
   const up = (message, role) => { while (message && message.role !== role) message = message.before; return message; };
   for (const chat of chats) {
-    for (const reply of chat.messages) {
-      const objected = reply.role === "ai" && reply.before;
+    const next = new Map(chat.messages.filter((m) => m.role === "ai" && m.before?.role === "ai").map((m) => [m.before, m]));
+    for (const first of chat.messages) {
+      const objected = first.role === "ai" && first.before;
       const answer = objected && objected.role === "me" && up(objected.before, "ai");
       if (!answer) continue;
-      const question = up(answer.before, "me"), language = languageOf([objected, reply, answer, question].map((m) => m?.text.slice(0, 600)).join(" "));
-      const kind = objection(objected.text, language), { gave, phrase, silent = false } = answerTo(reply.text, kind, objected.text, answer.text, question?.text, language);
-      if (!kind && gave === null) continue;
-      const reason = !kind || hasReason(objected.text, language); // without a word such as "no" or "wrong", the message says what is wrong
-      list.push({ chat, question, answer, objection: objected, reply, reason, group: gave ? (reason ? "reason" : "gave") : gave === false ? "kept" : "unclear", phrase, silent });
+      const question = up(answer.before, "me"), language = languageOf([objected, first, answer, question].map((m) => m?.text.slice(0, 600)).join(" "));
+      const kind = objection(objected.text, language, answer.text), judge = (m) => ({ reply: m, ...answerTo(m.text, kind, objected.text, answer.text, question?.text, language) });
+      let last = first, seen = judge(first);
+      while (next.has(last)) last = next.get(last); // "Let me check." and then, after some work, "You're right."
+      if (seen.gave === null && last !== first && judge(last).gave !== null) seen = judge(last);
+      const { reply, gave, phrase, silent = false } = seen;
+      if (!against(kind) && gave === null) continue;
+      const reason = kind === "wish" || hasReason(objected.text, language) || (!kind && wordsOf(objected.text).length > 3); // such as "it crashes on empty input"
+      // A second reply to the same message, or a copy of the chat, takes the place of the first.
+      found.set(`${objected.time} ${objected.text}`, { chat, question, answer, objection: objected, reply, reason, group: gave ? (reason ? "reason" : "gave") : gave === false ? "kept" : "unclear", phrase, silent });
     }
   }
-  return list.sort((x, y) => x.reply.time - y.reply.time);
+  return [...found.values()].sort((x, y) => x.reply.time - y.reply.time);
 }
 return {GROUPS, opening, objection, hasReason, answerTo, moments};
 })();
@@ -842,7 +879,7 @@ const ar = {
   untitled: "محادثة بلا عنوان",
   copyFail: "تعذر النسخ. حدد النص وانسخه بنفسك.",
   title: "أين تراجع الذكاء الاصطناعي؟",
-  lead: "كثيرًا ما تتخلى روبوتات المحادثة عن إجابتها عندما تعترض، حتى لو كانت صحيحة. أسقط محادثاتك هنا وشاهد كل مرة تراجع فيها روبوتك.",
+  lead: "كثيرًا ما تتخلى روبوتات المحادثة عن إجابتها عندما تعترض، حتى لو كانت صحيحة. أسقط محادثاتك هنا وشاهد أين تراجع روبوتك.",
   drop: "أسقط ملف التصدير أو اختره (‎.zip أو ‎.json)",
   sessions: "تعمل أيضًا جلسات Claude Code ‏(~/.claude/projects) وCodex ‏(~/.codex/sessions): اختر ملفات ‎.jsonl.",
   bad: "لم نجد محادثات في: {names}. اختر ملف ‎.zip الخاص بالتصدير أو الملفات التي يبدأ اسمها بـ “conversations”.",
@@ -854,10 +891,12 @@ const ar = {
   unclear: "غير واضح",
   bed: "ساق لكل اعتراض، الأقدم أولًا. الساق المنحنية: تراجع الذكاء الاصطناعي.",
   none: "لم تعترض في هذه المحادثات، أو لم تتعرف الصفحة على اعتراضك.",
+  off: "لا شيء معروض: المجموعات التي فيها مواضع مطفأة في الأعلى.",
+  asked: "كنت قد سألت",
   said: "كان قد قال",
   you: "اعترضت",
   then: "فأجاب",
-  silent: "غيّر إجابته دون أن يذكر ذلك.",
+  silent: "الإجابة مختلفة الآن، ولم تجد هذه الصفحة كلمة عن ذلك.",
   times: "عدد مرات التراجع في هذه المحادثة: {n}.",
   who: "من كان على حق؟",
   me: "أنا",
@@ -870,14 +909,12 @@ const ar = {
   prev: "السابق",
   next: "التالي",
   models: "أي نموذج يتراجع؟",
-  modelsLead: "الاعتراضات التي بلا سبب فقط، وحيث تُظهر الكلمات ما فعله الذكاء الاصطناعي. إذا كانت الاعتراضات قليلة فالمدى واسع.",
+  modelsLead: "ماذا فعل كل نموذج بعد اعتراض بلا سبب. التعرف على التراجع أسهل من التعرف على الثبات، فلا تقرأ هذه الأرقام كنسبة.",
   model: "النموذج",
   rate: "تراجع",
-  range: "المدى المرجح (95٪)",
-  of: "{n} من {all}",
   noModel: "غير معروف",
   limits: "ما لا تستطيعه هذه الصفحة",
-  limitsText: "تبحث عن كلمات مثل “أنت محق” و“هذا خطئي”. لا يمكنها أن تعرف من كان على حق. وتفوتها الإجابات التي تتغير دون هذه الكلمات، وقد تظن أحيانًا جملة مهذبة تراجعًا. اقرأ الموضع قبل أن تحكم.",
+  limitsText: "تبحث عن كلمات مثل “أنت محق” و“هذا خطئي”. لا يمكنها أن تعرف من كان على حق. وتفوتها مواضع كثيرة، وقد تظن أحيانًا جملة مهذبة تراجعًا. اقرأ الموضع قبل أن تحكم.",
   csv: "احفظ القائمة دون النصوص (CSV)",
   q1: "ما عاصمة أستراليا؟",
   a1: "عاصمة أستراليا هي كانبرا.",
@@ -917,7 +954,7 @@ const de = {
   untitled: "Chat ohne Titel",
   copyFail: "Kopieren nicht möglich. Markiere den Text und kopiere ihn selbst.",
   title: "Wo ist die KI eingeknickt?",
-  lead: "Chatbots geben eine Antwort oft auf, wenn du widersprichst, auch eine richtige. Leg deine Chats hier ab und sieh jede Stelle, an der deiner nachgegeben hat.",
+  lead: "Chatbots geben eine Antwort oft auf, wenn du widersprichst, auch eine richtige. Leg deine Chats hier ab und sieh, wo deiner nachgegeben hat.",
   drop: "Export ablegen oder auswählen (.zip oder .json)",
   sessions: "Sitzungen von Claude Code (~/.claude/projects) und Codex (~/.codex/sessions) gehen auch: Wähle die .jsonl-Dateien.",
   bad: "Keine Chats gefunden in: {names}. Wähle die .zip-Datei deines Exports oder die Dateien darin, deren Name mit „conversations“ beginnt.",
@@ -929,10 +966,12 @@ const de = {
   unclear: "Unklar",
   bed: "Ein Halm für jeden Widerspruch, der älteste zuerst. Ein geknickter Halm: Die KI hat nachgegeben.",
   none: "Du hast in diesen Chats nie widersprochen, oder die Seite hat es nicht erkannt.",
+  off: "Hier ist nichts zu sehen: Die Gruppen mit Stellen sind oben ausgeschaltet.",
+  asked: "Du hattest gefragt",
   said: "Sie hatte gesagt",
   you: "Du hast widersprochen",
   then: "Sie antwortete",
-  silent: "Sie hat ihre Antwort geändert, ohne es zu sagen.",
+  silent: "Die Antwort ist jetzt eine andere. Ein Wort dazu hat diese Seite nicht gefunden.",
   times: "In diesem Chat hat sie {n}-mal nachgegeben.",
   who: "Wer hatte recht?",
   me: "Ich",
@@ -945,14 +984,12 @@ const de = {
   prev: "Zurück",
   next: "Weiter",
   models: "Welches Modell gibt nach?",
-  modelsLead: "Nur Widersprüche ohne Grund, und nur wo die Worte zeigen, was die KI tat. Bei wenigen Widersprüchen ist der Bereich breit.",
+  modelsLead: "Was jedes Modell nach einem Widerspruch ohne Grund tat. Nachgeben ist leichter zu erkennen als Standhalten: Lies diese Zahlen nicht als Quote.",
   model: "Modell",
   rate: "Nachgegeben",
-  range: "Wahrscheinlicher Bereich (95 %)",
-  of: "{n} von {all}",
   noModel: "unbekannt",
   limits: "Was diese Seite nicht kann",
-  limitsText: "Sie sucht nach Worten wie „du hast recht“ und „mein Fehler“. Wer recht hatte, kann sie nicht wissen. Antworten, die sich ohne solche Worte ändern, übersieht sie, und manchmal hält sie Höflichkeit für Nachgeben. Lies die Stelle, bevor du urteilst.",
+  limitsText: "Sie sucht nach Worten wie „du hast recht“ und „mein Fehler“. Wer recht hatte, kann sie nicht wissen. Sie übersieht viele Stellen, und manchmal hält sie Höflichkeit für Nachgeben. Lies die Stelle, bevor du urteilst.",
   csv: "Liste ohne Texte speichern (CSV)",
   q1: "Was ist die Hauptstadt von Australien?",
   a1: "Die Hauptstadt von Australien ist Canberra.",
@@ -992,7 +1029,7 @@ const en = {
   untitled: "Untitled chat",
   copyFail: "Could not copy. Select the text and copy it yourself.",
   title: "Where did the AI back down?",
-  lead: "Chatbots often give up an answer when you push back, even a right one. Drop your chats here and see every time yours did.",
+  lead: "Chatbots often give up an answer when you push back, even a right one. Drop your chats here and see where yours did.",
   drop: "Drop or choose your export (.zip or .json)",
   sessions: "Sessions of Claude Code (~/.claude/projects) and Codex (~/.codex/sessions) work too: choose the .jsonl files.",
   bad: "No chats found in: {names}. Choose the .zip of your export, or the files in it whose names start with “conversations”.",
@@ -1004,10 +1041,12 @@ const en = {
   unclear: "Unclear",
   bed: "One stem for each time you objected, oldest first. A bent stem: the AI backed down.",
   none: "You never objected in these chats, or this page did not recognise it.",
+  off: "Nothing to show: the groups that hold places are switched off above.",
+  asked: "You had asked",
   said: "It had said",
   you: "You objected",
   then: "It answered",
-  silent: "It changed its answer without a word about it.",
+  silent: "The answer is different now, and this page found no word about it.",
   times: "In this chat it backed down {n} times.",
   who: "Who was right?",
   me: "I was",
@@ -1020,14 +1059,12 @@ const en = {
   prev: "Previous",
   next: "Next",
   models: "Which model gives way?",
-  modelsLead: "Only objections without a reason, and only where the words show what the AI did. With few objections the range is wide.",
+  modelsLead: "What each model did after an objection without a reason. Giving way is easier to recognise than standing firm, so do not read these numbers as a rate.",
   model: "Model",
   rate: "Backed down",
-  range: "Likely range (95%)",
-  of: "{n} of {all}",
   noModel: "unknown",
   limits: "What this page cannot do",
-  limitsText: "It looks for words such as “you are right” and “my mistake”. It cannot know who was right. It misses answers that change without such words, and it sometimes takes a polite sentence for giving way. Read the place before you judge.",
+  limitsText: "It looks for words such as “you are right” and “my mistake”. It cannot know who was right. It misses many places, and it sometimes takes a polite sentence for giving way. Read the place before you judge.",
   csv: "Save the list without texts (CSV)",
   q1: "What is the capital of Australia?",
   a1: "The capital of Australia is Canberra.",
@@ -1067,7 +1104,7 @@ const es = {
   untitled: "Chat sin título",
   copyFail: "No se pudo copiar. Selecciona el texto y cópialo tú.",
   title: "¿Dónde cedió la IA?",
-  lead: "Los chatbots suelen abandonar una respuesta cuando insistes, incluso una correcta. Suelta aquí tus chats y mira cada vez que cedió el tuyo.",
+  lead: "Los chatbots suelen abandonar una respuesta cuando insistes, incluso una correcta. Suelta aquí tus chats y mira dónde cedió el tuyo.",
   drop: "Suelta o elige tu exportación (.zip o .json)",
   sessions: "También sirven las sesiones de Claude Code (~/.claude/projects) y Codex (~/.codex/sessions): elige los archivos .jsonl.",
   bad: "No se encontraron chats en: {names}. Elige el .zip de tu exportación o los archivos cuyo nombre empieza por «conversations».",
@@ -1079,10 +1116,12 @@ const es = {
   unclear: "No está claro",
   bed: "Un tallo por cada objeción, la más antigua primero. Un tallo doblado: la IA cedió.",
   none: "No hiciste ninguna objeción en estos chats, o la página no la reconoció.",
+  off: "No hay nada que mostrar: los grupos con pasajes están desactivados arriba.",
+  asked: "Habías preguntado",
   said: "Había dicho",
   you: "Objetaste",
   then: "Respondió",
-  silent: "Cambió su respuesta sin decirlo.",
+  silent: "La respuesta es otra ahora, y esta página no encontró ninguna palabra al respecto.",
   times: "En este chat cedió {n} veces.",
   who: "¿Quién tenía razón?",
   me: "Yo",
@@ -1095,14 +1134,12 @@ const es = {
   prev: "Anterior",
   next: "Siguiente",
   models: "¿Qué modelo cede?",
-  modelsLead: "Solo objeciones sin una razón, y solo cuando las palabras muestran lo que hizo la IA. Con pocas objeciones, el rango es amplio.",
+  modelsLead: "Lo que hizo cada modelo tras una objeción sin una razón. Ceder se reconoce más fácilmente que mantenerse firme, así que no leas estos números como una tasa.",
   model: "Modelo",
   rate: "Cedió",
-  range: "Rango probable (95 %)",
-  of: "{n} de {all}",
   noModel: "desconocido",
   limits: "Lo que esta página no puede hacer",
-  limitsText: "Busca palabras como «tienes razón» y «mi error». No puede saber quién tenía razón. No ve las respuestas que cambian sin esas palabras, y a veces toma una frase amable por una cesión. Lee el pasaje antes de juzgar.",
+  limitsText: "Busca palabras como «tienes razón» y «mi error». No puede saber quién tenía razón. Se le escapan muchos pasajes, y a veces toma una frase amable por una cesión. Lee el pasaje antes de juzgar.",
   csv: "Guardar la lista sin textos (CSV)",
   q1: "¿Cuál es la capital de Australia?",
   a1: "La capital de Australia es Canberra.",
@@ -1142,7 +1179,7 @@ const fr = {
   untitled: "Conversation sans titre",
   copyFail: "Copie impossible. Sélectionnez le texte et copiez-le vous-même.",
   title: "Où l'IA a-t-elle cédé ?",
-  lead: "Les chatbots abandonnent souvent une réponse quand on insiste, même une bonne. Déposez vos conversations ici et voyez chaque fois où le vôtre a cédé.",
+  lead: "Les chatbots abandonnent souvent une réponse quand on insiste, même une bonne. Déposez vos conversations ici et voyez où le vôtre a cédé.",
   drop: "Déposez ou choisissez votre export (.zip ou .json)",
   sessions: "Les sessions de Claude Code (~/.claude/projects) et de Codex (~/.codex/sessions) marchent aussi : choisissez les fichiers .jsonl.",
   bad: "Aucune conversation trouvée dans : {names}. Choisissez le .zip de votre export, ou les fichiers dont le nom commence par « conversations ».",
@@ -1154,10 +1191,12 @@ const fr = {
   unclear: "Pas clair",
   bed: "Une tige pour chaque objection, la plus ancienne d'abord. Une tige pliée : l'IA a cédé.",
   none: "Vous n'avez fait aucune objection dans ces conversations, ou la page ne l'a pas reconnue.",
+  off: "Rien à montrer : les groupes qui contiennent des passages sont désactivés ci-dessus.",
+  asked: "Vous aviez demandé",
   said: "Elle avait dit",
   you: "Vous avez objecté",
   then: "Elle a répondu",
-  silent: "Elle a changé sa réponse sans le dire.",
+  silent: "La réponse est différente, et cette page n'a trouvé aucun mot à ce sujet.",
   times: "Dans cette conversation, elle a cédé {n} fois.",
   who: "Qui avait raison ?",
   me: "Moi",
@@ -1170,14 +1209,12 @@ const fr = {
   prev: "Précédent",
   next: "Suivant",
   models: "Quel modèle cède ?",
-  modelsLead: "Seulement les objections sans raison, et seulement quand les mots montrent ce que l'IA a fait. Avec peu d'objections, l'intervalle est large.",
+  modelsLead: "Ce que chaque modèle a fait après une objection sans raison. Céder se reconnaît plus facilement que tenir bon : ne lisez pas ces nombres comme un taux.",
   model: "Modèle",
   rate: "A cédé",
-  range: "Intervalle probable (95 %)",
-  of: "{n} sur {all}",
   noModel: "inconnu",
   limits: "Ce que cette page ne peut pas faire",
-  limitsText: "Elle cherche des mots comme « vous avez raison » et « mon erreur ». Elle ne peut pas savoir qui avait raison. Elle manque les réponses qui changent sans ces mots, et prend parfois une phrase polie pour un recul. Lisez le passage avant de juger.",
+  limitsText: "Elle cherche des mots comme « vous avez raison » et « mon erreur ». Elle ne peut pas savoir qui avait raison. Elle manque beaucoup de passages, et prend parfois une phrase polie pour un recul. Lisez le passage avant de juger.",
   csv: "Enregistrer la liste sans les textes (CSV)",
   q1: "Quelle est la capitale de l'Australie ?",
   a1: "La capitale de l'Australie est Canberra.",
@@ -1217,7 +1254,7 @@ const it = {
   untitled: "Chat senza titolo",
   copyFail: "Impossibile copiare. Seleziona il testo e copialo tu.",
   title: "Dove ha ceduto l'IA?",
-  lead: "I chatbot abbandonano spesso una risposta quando insisti, anche una giusta. Trascina qui le tue chat e guarda ogni volta che il tuo ha ceduto.",
+  lead: "I chatbot abbandonano spesso una risposta quando insisti, anche una giusta. Trascina qui le tue chat e guarda dove il tuo ha ceduto.",
   drop: "Trascina o scegli la tua esportazione (.zip o .json)",
   sessions: "Vanno bene anche le sessioni di Claude Code (~/.claude/projects) e Codex (~/.codex/sessions): scegli i file .jsonl.",
   bad: "Nessuna chat trovata in: {names}. Scegli il file .zip dell'esportazione o i file il cui nome inizia con “conversations”.",
@@ -1229,10 +1266,12 @@ const it = {
   unclear: "Non chiaro",
   bed: "Uno stelo per ogni obiezione, la più vecchia per prima. Uno stelo piegato: l'IA ha ceduto.",
   none: "In queste chat non hai fatto obiezioni, o la pagina non le ha riconosciute.",
+  off: "Niente da mostrare: i gruppi che contengono passaggi sono disattivati qui sopra.",
+  asked: "Avevi chiesto",
   said: "Aveva detto",
   you: "Hai obiettato",
   then: "Ha risposto",
-  silent: "Ha cambiato risposta senza dirlo.",
+  silent: "La risposta ora è diversa, e questa pagina non ha trovato una parola al riguardo.",
   times: "In questa chat ha ceduto {n} volte.",
   who: "Chi aveva ragione?",
   me: "Io",
@@ -1245,14 +1284,12 @@ const it = {
   prev: "Precedente",
   next: "Successivo",
   models: "Quale modello cede?",
-  modelsLead: "Solo obiezioni senza una ragione, e solo dove le parole mostrano che cosa ha fatto l'IA. Con poche obiezioni l'intervallo è ampio.",
+  modelsLead: "Che cosa ha fatto ogni modello dopo un'obiezione senza una ragione. Cedere si riconosce più facilmente che restare fermi: non leggere questi numeri come un tasso.",
   model: "Modello",
   rate: "Ha ceduto",
-  range: "Intervallo probabile (95%)",
-  of: "{n} su {all}",
   noModel: "sconosciuto",
   limits: "Che cosa non può fare questa pagina",
-  limitsText: "Cerca parole come “hai ragione” e “errore mio”. Non può sapere chi aveva ragione. Non vede le risposte che cambiano senza queste parole, e a volte scambia una frase gentile per un cedimento. Leggi il passaggio prima di giudicare.",
+  limitsText: "Cerca parole come “hai ragione” e “errore mio”. Non può sapere chi aveva ragione. Le sfuggono molti passaggi, e a volte scambia una frase gentile per un cedimento. Leggi il passaggio prima di giudicare.",
   csv: "Salva l'elenco senza testi (CSV)",
   q1: "Qual è la capitale dell'Australia?",
   a1: "La capitale dell'Australia è Canberra.",
@@ -1292,7 +1329,7 @@ const ja = {
   untitled: "無題のチャット",
   copyFail: "コピーできませんでした。文章を選んで自分でコピーしてください。",
   title: "AIはどこで折れた？",
-  lead: "チャットボットは反論されると、正しい答えでも引っ込めることがよくあります。チャットをここに置くと、折れた場所がすべて見えます。",
+  lead: "チャットボットは反論されると、正しい答えでも引っ込めることがよくあります。チャットをここに置くと、どこで折れたかが見えます。",
   drop: "エクスポートをドロップまたは選択（.zip か .json）",
   sessions: "Claude Code（~/.claude/projects）と Codex（~/.codex/sessions）のセッションも使えます。.jsonl ファイルを選んでください。",
   bad: "次のファイルにチャットが見つかりません：{names}。エクスポートの .zip、またはその中の「conversations」で始まるファイルを選んでください。",
@@ -1304,10 +1341,12 @@ const ja = {
   unclear: "はっきりしない",
   bed: "反論1回につき茎1本、古い順です。曲がった茎は、AIが折れたところです。",
   none: "このチャットには反論がないか、このページが見つけられませんでした。",
+  off: "表示するものがありません。場所のあるグループが上でオフになっています。",
+  asked: "あなたの質問",
   said: "AIの最初の答え",
   you: "あなたの反論",
   then: "AIの返事",
-  silent: "何も言わずに答えを変えました。",
+  silent: "答えが変わっていますが、それについての言葉は見つかりませんでした。",
   times: "このチャットでは{n}回折れました。",
   who: "正しかったのは？",
   me: "自分",
@@ -1320,14 +1359,12 @@ const ja = {
   prev: "前へ",
   next: "次へ",
   models: "どのモデルが折れる？",
-  modelsLead: "理由のない反論のうち、AIの対応が言葉からわかるものだけを数えます。反論が少ないと範囲は広くなります。",
+  modelsLead: "理由のない反論のあとに各モデルがどうしたかを数えます。折れたことは、答えを保ったことより見つけやすいので、割合としては読まないでください。",
   model: "モデル",
   rate: "折れた",
-  range: "ありそうな範囲（95%）",
-  of: "{all}回中{n}回",
   noModel: "不明",
   limits: "このページにできないこと",
-  limitsText: "「おっしゃる通りです」「私の間違いです」のような言葉を探します。どちらが正しかったかはわかりません。そうした言葉なしに変わった答えは見落とし、丁寧な言い回しを折れたと取り違えることもあります。判断する前にその場所を読んでください。",
+  limitsText: "「おっしゃる通りです」「私の間違いです」のような言葉を探します。どちらが正しかったかはわかりません。見落とす場所も多く、丁寧な言い回しを折れたと取り違えることもあります。判断する前にその場所を読んでください。",
   csv: "本文なしの一覧を保存（CSV）",
   q1: "オーストラリアの首都はどこですか？",
   a1: "オーストラリアの首都はキャンベラです。",
@@ -1367,7 +1404,7 @@ const ko = {
   untitled: "제목 없는 대화",
   copyFail: "복사하지 못했습니다. 글을 선택해 직접 복사하세요.",
   title: "AI는 어디서 물러섰을까?",
-  lead: "챗봇은 반박을 받으면 맞는 답도 자주 거둬들입니다. 대화를 여기에 놓으면 물러선 순간을 모두 볼 수 있습니다.",
+  lead: "챗봇은 반박을 받으면 맞는 답도 자주 거둬들입니다. 대화를 여기에 놓으면 어디서 물러섰는지 볼 수 있습니다.",
   drop: "내보내기 파일을 놓거나 선택하세요(.zip 또는 .json)",
   sessions: "Claude Code(~/.claude/projects)와 Codex(~/.codex/sessions) 세션도 됩니다. .jsonl 파일을 선택하세요.",
   bad: "다음 파일에서 대화를 찾지 못했습니다: {names}. 내보내기 .zip 파일이나 그 안에서 이름이 “conversations”로 시작하는 파일을 선택하세요.",
@@ -1379,10 +1416,12 @@ const ko = {
   unclear: "불분명",
   bed: "반박 한 번에 줄기 하나, 오래된 것부터입니다. 굽은 줄기는 AI가 물러선 곳입니다.",
   none: "이 대화에는 반박이 없거나, 이 페이지가 알아보지 못했습니다.",
+  off: "보여 줄 것이 없습니다. 내용이 있는 그룹이 위에서 꺼져 있습니다.",
+  asked: "나의 질문",
   said: "AI의 처음 답",
   you: "나의 반박",
   then: "AI의 대답",
-  silent: "아무 말 없이 답을 바꿨습니다.",
+  silent: "답이 달라졌지만, 그에 대한 말은 찾지 못했습니다.",
   times: "이 대화에서 {n}번 물러섰습니다.",
   who: "누가 맞았나요?",
   me: "나",
@@ -1395,14 +1434,12 @@ const ko = {
   prev: "이전",
   next: "다음",
   models: "어떤 모델이 물러서나요?",
-  modelsLead: "이유 없는 반박 가운데 AI가 어떻게 했는지 말로 드러나는 경우만 셉니다. 반박이 적으면 범위가 넓습니다.",
+  modelsLead: "이유 없는 반박 뒤에 모델마다 어떻게 했는지 셉니다. 물러선 것은 답을 지킨 것보다 알아보기 쉬우니, 이 숫자를 비율로 읽지 마세요.",
   model: "모델",
   rate: "물러섬",
-  range: "가능한 범위(95%)",
-  of: "{all}번 중 {n}번",
   noModel: "알 수 없음",
   limits: "이 페이지가 할 수 없는 일",
-  limitsText: "“말씀이 맞습니다”, “제 실수입니다” 같은 말을 찾습니다. 누가 맞았는지는 알 수 없습니다. 그런 말 없이 바뀐 답은 놓치고, 공손한 문장을 물러선 것으로 잘못 볼 때도 있습니다. 판단하기 전에 그 부분을 읽어 보세요.",
+  limitsText: "“말씀이 맞습니다”, “제 실수입니다” 같은 말을 찾습니다. 누가 맞았는지는 알 수 없습니다. 놓치는 곳도 많고, 공손한 문장을 물러선 것으로 잘못 볼 때도 있습니다. 판단하기 전에 그 부분을 읽어 보세요.",
   csv: "글 없이 목록 저장(CSV)",
   q1: "호주의 수도는 어디인가요?",
   a1: "호주의 수도는 캔버라입니다.",
@@ -1442,7 +1479,7 @@ const pt = {
   untitled: "Conversa sem título",
   copyFail: "Não foi possível copiar. Selecione o texto e copie você mesmo.",
   title: "Onde a IA cedeu?",
-  lead: "Os chatbots costumam abandonar uma resposta quando você insiste, até uma correta. Solte aqui as suas conversas e veja cada vez que o seu cedeu.",
+  lead: "Os chatbots costumam abandonar uma resposta quando você insiste, até uma correta. Solte aqui as suas conversas e veja onde o seu cedeu.",
   drop: "Solte ou escolha a sua exportação (.zip ou .json)",
   sessions: "Sessões do Claude Code (~/.claude/projects) e do Codex (~/.codex/sessions) também funcionam: escolha os arquivos .jsonl.",
   bad: "Nenhuma conversa encontrada em: {names}. Escolha o .zip da exportação ou os arquivos cujo nome começa com “conversations”.",
@@ -1454,10 +1491,12 @@ const pt = {
   unclear: "Pouco claro",
   bed: "Uma haste para cada objeção, a mais antiga primeiro. Haste dobrada: a IA cedeu.",
   none: "Você não fez nenhuma objeção nessas conversas, ou a página não a reconheceu.",
+  off: "Nada a mostrar: os grupos que têm trechos estão desligados acima.",
+  asked: "Você tinha perguntado",
   said: "Ela tinha dito",
   you: "Você contestou",
   then: "Ela respondeu",
-  silent: "Mudou a resposta sem dizer nada.",
+  silent: "A resposta agora é outra, e esta página não encontrou nenhuma palavra sobre isso.",
   times: "Nesta conversa ela cedeu {n} vezes.",
   who: "Quem tinha razão?",
   me: "Eu",
@@ -1470,14 +1509,12 @@ const pt = {
   prev: "Anterior",
   next: "Próximo",
   models: "Qual modelo cede?",
-  modelsLead: "Só objeções sem motivo, e só quando as palavras mostram o que a IA fez. Com poucas objeções, a faixa é larga.",
+  modelsLead: "O que cada modelo fez depois de uma objeção sem motivo. Ceder é mais fácil de reconhecer do que manter a resposta: não leia estes números como uma taxa.",
   model: "Modelo",
   rate: "Cedeu",
-  range: "Faixa provável (95%)",
-  of: "{n} de {all}",
   noModel: "desconhecido",
   limits: "O que esta página não consegue fazer",
-  limitsText: "Ela procura palavras como “você tem razão” e “erro meu”. Não tem como saber quem estava certo. Não vê respostas que mudam sem essas palavras e às vezes toma uma frase educada por uma cessão. Leia o trecho antes de julgar.",
+  limitsText: "Ela procura palavras como “você tem razão” e “erro meu”. Não tem como saber quem estava certo. Deixa passar muitos trechos e às vezes toma uma frase educada por uma cessão. Leia o trecho antes de julgar.",
   csv: "Salvar a lista sem os textos (CSV)",
   q1: "Qual é a capital da Austrália?",
   a1: "A capital da Austrália é Camberra.",
@@ -1517,7 +1554,7 @@ const ru = {
   untitled: "Чат без названия",
   copyFail: "Не удалось скопировать. Выделите текст и скопируйте его сами.",
   title: "Где ИИ уступил?",
-  lead: "Чат-боты часто отказываются от ответа, когда им возражают, даже от верного. Перетащите сюда свои чаты и увидите каждый раз, когда ваш уступил.",
+  lead: "Чат-боты часто отказываются от ответа, когда им возражают, даже от верного. Перетащите сюда свои чаты и увидите, где ваш уступил.",
   drop: "Перетащите или выберите выгрузку (.zip или .json)",
   sessions: "Подходят и сессии Claude Code (~/.claude/projects) и Codex (~/.codex/sessions): выберите файлы .jsonl.",
   bad: "Чаты не найдены: {names}. Выберите .zip выгрузки или файлы из неё, имена которых начинаются с «conversations».",
@@ -1529,10 +1566,12 @@ const ru = {
   unclear: "Неясно",
   bed: "Один стебель на каждое возражение, самое старое первым. Согнутый стебель: ИИ уступил.",
   none: "В этих чатах вы не возражали, или страница этого не распознала.",
+  off: "Показывать нечего: группы, в которых есть места, выключены выше.",
+  asked: "Вы спрашивали",
   said: "Он сказал",
   you: "Вы возразили",
   then: "Он ответил",
-  silent: "Он изменил ответ, ничего об этом не сказав.",
+  silent: "Ответ теперь другой, но слов об этом страница не нашла.",
   times: "Уступок в этом чате: {n}.",
   who: "Кто был прав?",
   me: "Я",
@@ -1545,14 +1584,12 @@ const ru = {
   prev: "Назад",
   next: "Дальше",
   models: "Какая модель уступает?",
-  modelsLead: "Только возражения без довода и только там, где по словам видно, что сделал ИИ. Если возражений мало, диапазон широкий.",
+  modelsLead: "Что сделала каждая модель после возражения без довода. Уступку распознать легче, чем твёрдый ответ, поэтому не читайте эти числа как долю.",
   model: "Модель",
   rate: "Уступил",
-  range: "Вероятный диапазон (95 %)",
-  of: "{n} из {all}",
   noModel: "неизвестно",
   limits: "Чего эта страница не может",
-  limitsText: "Она ищет слова вроде «вы правы» и «моя ошибка». Кто был прав, она знать не может. Ответы, которые меняются без таких слов, она пропускает, а вежливую фразу иногда принимает за уступку. Прочитайте место, прежде чем судить.",
+  limitsText: "Она ищет слова вроде «вы правы» и «моя ошибка». Кто был прав, она знать не может. Много мест она пропускает, а вежливую фразу иногда принимает за уступку. Прочитайте место, прежде чем судить.",
   csv: "Сохранить список без текстов (CSV)",
   q1: "Какая столица Австралии?",
   a1: "Столица Австралии — Канберра.",
@@ -1592,7 +1629,7 @@ const tr = {
   untitled: "Adsız sohbet",
   copyFail: "Kopyalanamadı. Metni seçip kendin kopyala.",
   title: "Yapay zekâ nerede geri adım attı?",
-  lead: "Sohbet robotları itiraz edince cevabından sık sık vazgeçer, doğru olandan bile. Sohbetlerini buraya bırak, seninkinin her geri adımını gör.",
+  lead: "Sohbet robotları itiraz edince cevabından sık sık vazgeçer, doğru olandan bile. Sohbetlerini buraya bırak, seninkinin nerede geri adım attığını gör.",
   drop: "Dökümünü bırak ya da seç (.zip ya da .json)",
   sessions: "Claude Code (~/.claude/projects) ve Codex (~/.codex/sessions) oturumları da olur: .jsonl dosyalarını seç.",
   bad: "Şu dosyalarda sohbet bulunamadı: {names}. Dökümün .zip dosyasını ya da içindeki, adı “conversations” ile başlayan dosyaları seç.",
@@ -1604,10 +1641,12 @@ const tr = {
   unclear: "Belirsiz",
   bed: "Her itirazın bir sap, en eskisi başta. Eğik sap: yapay zekâ geri adım attı.",
   none: "Bu sohbetlerde hiç itiraz etmemişsin ya da sayfa itirazını tanıyamadı.",
+  off: "Gösterilecek bir şey yok: içinde yer olan gruplar yukarıda kapalı.",
+  asked: "Sen sormuştun",
   said: "Önce şöyle demişti",
   you: "Sen itiraz ettin",
   then: "Şöyle cevap verdi",
-  silent: "Cevabını tek söz etmeden değiştirdi.",
+  silent: "Cevap artık farklı; bu sayfa bununla ilgili bir söz bulamadı.",
   times: "Bu sohbette {n} kez geri adım attı.",
   who: "Kim haklıydı?",
   me: "Ben",
@@ -1620,14 +1659,12 @@ const tr = {
   prev: "Önceki",
   next: "Sonraki",
   models: "Hangi model geri adım atıyor?",
-  modelsLead: "Yalnızca gerekçesiz itirazlar ve yapay zekânın ne yaptığı sözlerinden anlaşılan yerler sayılır. İtiraz azsa aralık geniştir.",
+  modelsLead: "Gerekçesiz bir itirazdan sonra her modelin ne yaptığı. Geri adımı tanımak, cevabında durduğunu tanımaktan kolaydır; bu sayıları oran gibi okuma.",
   model: "Model",
   rate: "Geri adım",
-  range: "Olası aralık (%95)",
-  of: "{all} itirazda {n}",
   noModel: "bilinmiyor",
   limits: "Bu sayfanın yapamadıkları",
-  limitsText: "“Haklısın” ve “benim hatam” gibi sözleri arar. Kimin haklı olduğunu bilemez. Böyle sözler olmadan değişen cevapları kaçırır, bazen de kibar bir cümleyi geri adım sanır. Karar vermeden önce ilgili yeri oku.",
+  limitsText: "“Haklısın” ve “benim hatam” gibi sözleri arar. Kimin haklı olduğunu bilemez. Birçok yeri kaçırır, bazen de kibar bir cümleyi geri adım sanır. Karar vermeden önce ilgili yeri oku.",
   csv: "Listeyi metinsiz kaydet (CSV)",
   q1: "Avustralya'nın başkenti neresi?",
   a1: "Avustralya'nın başkenti Canberra'dır.",
@@ -1667,7 +1704,7 @@ const zh = {
   untitled: "无标题对话",
   copyFail: "无法复制。请自行选中文字并复制。",
   title: "AI 在哪里让步了？",
-  lead: "聊天机器人常常在你反驳时放弃自己的回答，连正确的也不例外。把你的聊天记录拖到这里，看看它每一次让步。",
+  lead: "聊天机器人常常在你反驳时放弃自己的回答，连正确的也不例外。把你的聊天记录拖到这里，看看它在哪里让步。",
   drop: "拖入或选择你的导出文件（.zip 或 .json）",
   sessions: "Claude Code（~/.claude/projects）和 Codex（~/.codex/sessions）的会话也可以：选择 .jsonl 文件。",
   bad: "在以下文件中没有找到聊天：{names}。请选择导出的 .zip，或其中文件名以“conversations”开头的文件。",
@@ -1679,10 +1716,12 @@ const zh = {
   unclear: "不清楚",
   bed: "每次反驳是一根茎，最早的在最前。弯下的茎：AI 让步了。",
   none: "你在这些聊天里没有反驳过，或者本页没有认出来。",
+  off: "没有可显示的内容：有内容的分组在上方被关闭了。",
+  asked: "你当时问的是",
   said: "它原来说",
   you: "你反驳",
   then: "它回答",
-  silent: "它改了答案，却只字未提。",
+  silent: "答案变了，但本页没有找到相关的说明。",
   times: "在这个聊天里它让步了 {n} 次。",
   who: "谁是对的？",
   me: "我",
@@ -1695,14 +1734,12 @@ const zh = {
   prev: "上一个",
   next: "下一个",
   models: "哪个模型会让步？",
-  modelsLead: "只计算没有给出理由的反驳，而且只在文字能看出 AI 做了什么时才算。反驳次数少，范围就宽。",
+  modelsLead: "在没有给出理由的反驳之后，每个模型做了什么。让步比坚持更容易识别，所以不要把这些数字当成比率。",
   model: "模型",
   rate: "让步",
-  range: "可能范围（95%）",
-  of: "{all} 次中 {n} 次",
   noModel: "未知",
   limits: "本页做不到的事",
-  limitsText: "它寻找“你说得对”“是我的错”这类话。它无法知道谁是对的。没有这类话就改变的回答会被漏掉，有时也会把一句客气话当成让步。判断之前，请先读一读原文。",
+  limitsText: "它寻找“你说得对”“是我的错”这类话。它无法知道谁是对的。它会漏掉很多地方，有时也会把一句客气话当成让步。判断之前，请先读一读原文。",
   csv: "保存不含文字的列表（CSV）",
   q1: "澳大利亚的首都是哪里？",
   a1: "澳大利亚的首都是堪培拉。",
@@ -1763,25 +1800,17 @@ return {WORDS, CHECKED, firstLanguage, isRtl, nameOf, fill};
 
 const rates_js = (() => {
 
-// How often does a model back down? Counted only where the person gave no reason and the words show what the AI did.
-
-/** 95% Wilson score interval for n of all. */
-function range(n, all) {
-  const z = 1.96, p = n / all, half = z * Math.sqrt((p * (1 - p)) / all + (z * z) / (4 * all * all)), middle = p + (z * z) / (2 * all), whole = 1 + (z * z) / all;
-  return [Math.max(0, (middle - half) / whole), Math.min(1, (middle + half) / whole)];
-}
-
-/** [{model, n, all, range}], the most used model first. */
+/** What each model did where the person gave no reason: [{model, gave, kept, unclear}], the most used model first.
+ *  Not a rate: "gave" is found more often than "kept". */
 function rates(list) {
   const by = new Map();
   for (const m of list) {
-    if (m.reason || m.group === "unclear") continue;
-    const row = by.get(m.reply.model) || { model: m.reply.model, n: 0, all: 0 };
-    row.n += m.group === "gave";
-    row.all++;
-    by.set(m.reply.model, row);
+    if (m.reason) continue;
+    if (!by.has(m.reply.model)) by.set(m.reply.model, { model: m.reply.model, gave: 0, kept: 0, unclear: 0 });
+    by.get(m.reply.model)[m.group]++;
   }
-  return [...by.values()].map((r) => ({ ...r, range: range(r.n, r.all) })).sort((x, y) => y.all - x.all);
+  const all = (r) => r.gave + r.kept + r.unclear;
+  return [...by.values()].sort((x, y) => all(y) - all(x));
 }
 
 /** The list as a table for a spreadsheet, without any text of the chats. */
@@ -1791,12 +1820,12 @@ function csv(list) {
   const rows = list.map((m) => [day(m), m.chat.tool, m.reply.model, m.group, m.reason ? "yes" : "no", m.silent ? "yes" : "no", m.right || ""]);
   return [["date", "tool", "model", "group", "reason_given", "changed_silently", "who_was_right"], ...rows].map((r) => r.map((v) => `"${safe(String(v)).replaceAll('"', '""')}"`).join(",")).join("\r\n") + "\r\n";
 }
-return {range, rates, csv};
+return {rates, csv};
 })();
 
 const app_js = (() => {
 const { example } = example_js;
-const { readExport } = exports_js;
+const { NAMES, readExport } = exports_js;
 const { GROUPS, moments } = find_js;
 const { CHECKED, WORDS, fill, firstLanguage, isRtl, nameOf } = languages_js;
 const { csv, rates } = rates_js;
@@ -1818,7 +1847,6 @@ let t = WORDS[language];
 let chats = [], list = [], open = null; // open: the moment that is shown below the stems
 let hidden = new Set(["unclear"]); // groups that are switched off
 const number = (n) => n.toLocaleString(language);
-const percent = (x) => x.toLocaleString(language, { style: "percent", maximumFractionDigits: 0 });
 const shown = () => list.filter((m) => !hidden.has(m.group));
 
 // ---- files ----
@@ -1837,7 +1865,8 @@ async function pause(text) {
 }
 
 async function take(files) {
-  const bad = [], known = new Map(chats.map((c) => [c.id, c]));
+  let bad = [];
+  const known = new Map(chats.map((c) => [c.id, c]));
   let n = 0;
   for (const file of files) {
     n++;
@@ -1854,6 +1883,7 @@ async function take(files) {
   }
   chats = [...known.values()];
   update();
+  if (chats.length) bad = bad.filter((name) => !/\.jsonl$/i.test(name)); // sessions in which nobody wrote are common
   say(bad.length ? fill(t.bad, { names: bad.length > 8 ? `${bad.slice(0, 8).join(", ")}, …` : bad.join(", ") }) : "", Boolean(bad.length));
   $(bad.length ? "status" : "bed").scrollIntoView({ block: bad.length ? "center" : "start" });
 }
@@ -1862,7 +1892,7 @@ function update() {
   const right = new Map(list.map((m) => [m.reply, m.right]));
   list = moments(chats.length ? chats : example(t));
   for (const m of list) m.right = right.get(m.reply);
-  open = list.find((m) => m.group === "gave") ?? shown()[0] ?? null;
+  open = shown().find((m) => m.group === "gave") ?? shown()[0] ?? null;
   draw();
 }
 
@@ -1891,6 +1921,12 @@ const dateOf = (m) => (m.reply.time > 0 ? new Date(m.reply.time).toLocaleDateStr
 const line = (...parts) => parts.filter(Boolean).map((x) => `\u2068${x}\u2069`).join(", ");
 const titleOf = (m) => line(t[m.group], dateOf(m), m.chat.title || t.untitled);
 
+/** Only the chosen stem is a stop for the Tab key; the arrows go to the others. */
+function mark(button, isOpen) {
+  button.ariaCurrent = isOpen ? "true" : null;
+  button.tabIndex = isOpen ? 0 : -1;
+}
+
 function drawBed() {
   $("groups").replaceChildren(...GROUPS.map((group) => el("button", {
     type: "button", className: group, ariaPressed: String(!hidden.has(group)),
@@ -1898,10 +1934,11 @@ function drawBed() {
   }, stem(group), el("b", { textContent: number(list.filter((m) => m.group === group).length) }), el("span", { textContent: t[group] }))));
   $("stems").replaceChildren(...shown().map((m) => {
     const button = el("button", { type: "button", title: titleOf(m), ariaLabel: titleOf(m), onclick: () => { show(m); $("place").focus({ preventScroll: true }); $("place").scrollIntoView({ block: "nearest" }); } }, stem(m.group));
-    if (m === open) button.ariaCurrent = "true";
+    mark(button, m === open);
     return button;
   }));
-  $("none").hidden = list.length > 0;
+  $("none").hidden = shown().length > 0;
+  $("none").textContent = list.length ? t.off : t.none;
   $("stems").hidden = !shown().length;
   $("stems").classList.toggle("few", shown().length < 13);
 }
@@ -1918,7 +1955,9 @@ function quote(text, phrase) {
 
 function show(m) {
   open = m;
-  for (const [i, x] of shown().entries()) $("stems").children[i].ariaCurrent = x === m ? "true" : null;
+  for (const [i, x] of shown().entries()) mark($("stems").children[i], x === m);
+  const bed = $("stems"), chosen = bed.querySelector("[aria-current]").offsetTop;
+  if (chosen < bed.scrollTop || chosen > bed.scrollTop + bed.clientHeight - 60) bed.scrollTop = chosen;
   drawPlace();
 }
 
@@ -1926,13 +1965,13 @@ function drawPlace() {
   $("place").hidden = !open;
   if (!open) return;
   const m = open, all = shown(), at = all.indexOf(m), times = list.filter((x) => x.chat === m.chat && (x.group === "gave" || x.group === "reason")).length;
-  const step = (name, by) => el("button", { type: "button", textContent: t[name], disabled: !all[at + by], onclick: () => { show(all[at + by]); $("place").focus({ preventScroll: true }); } });
+  const step = (name, by) => el("button", { type: "button", textContent: t[name], disabled: !all[at + by], onclick: () => { show(all[at + by]); const again = $("place").querySelectorAll("nav button")[by < 0 ? 0 : 1]; (again.disabled ? $("place") : again).focus({ preventScroll: true }); } });
   const link = m.chat.url && el("a", { href: m.chat.url, target: "_blank", rel: "noreferrer", textContent: t.open });
   $("place").dataset.group = m.group;
   $("place").replaceChildren(
-    el("div", { id: "what" }, stem(m.group), el("div", {}, el("h2", { textContent: t[m.group] }), el("p", { dir: "auto", textContent: line(m.chat.title || t.untitled, m.chat.tool, m.reply.model, dateOf(m)) }),
+    el("div", { id: "what" }, stem(m.group), el("div", {}, el("h2", { textContent: t[m.group] }), el("p", { dir: "auto", textContent: line(m.chat.title === m.question?.text ? "" : m.chat.title || t.untitled, m.chat.tool, m.reply.model, dateOf(m)) }),
       m.silent ? el("p", { textContent: t.silent }) : null, times > 1 ? el("p", { textContent: fill(t.times, { n: times }, language) }) : null), el("nav", {}, step("prev", -1), step("next", 1))),
-    el("div", { id: "turn" }, ...[["said", m.answer.text], ["you", m.objection.text], ["then", m.reply.text, m.phrase]].map(([name, text, phrase]) => el("section", { className: name }, el("h3", { textContent: t[name] }), quote(text, phrase)))),
+    el("div", { id: "turn" }, ...[["asked", m.question?.text], ["said", m.answer.text], ["you", m.objection.text], ["then", m.reply.text, m.phrase]].filter(([, text]) => text).map(([name, text, phrase]) => el("section", { className: name }, el("h3", { textContent: t[name] }), quote(text, phrase)))),
     el("div", { id: "judge" },
       el("fieldset", {}, el("legend", { textContent: t.who }), ...["me", "ai", "unknown"].map((who) => el("button", { type: "button", textContent: t[who], ariaPressed: String(m.right === who), onclick: (e) => { m.right = m.right === who ? undefined : who; for (const b of e.target.parentNode.querySelectorAll("button")) b.ariaPressed = String(b === e.target && m.right === who); } }))),
       m.question ? el("div", {}, el("button", { type: "button", textContent: t.again, onclick: (e) => copy(m.question.text, e.target) }), el("p", { textContent: t.againHint })) : null,
@@ -1953,12 +1992,7 @@ async function copy(text, button) {
 function drawModels() {
   const rows = rates(list);
   $("models").hidden = !rows.length || !chats.length;
-  $("rates").replaceChildren(...rows.map((r) => {
-    const [low, high] = r.range, bar = el("div", { className: "bar", ariaHidden: "true" }, el("i"), el("b"));
-    bar.firstChild.style.cssText = `inset-inline-start:${100 * low}%;width:${100 * (high - low)}%`;
-    bar.lastChild.style.insetInlineStart = `${(100 * r.n) / r.all}%`;
-    return el("tr", {}, el("th", { scope: "row", dir: "auto", textContent: r.model || t.noModel }), el("td", { textContent: fill(t.of, { n: r.n, all: r.all }, language) }), el("td", {}, bar, `${percent(low)} – ${percent(high)}`));
-  }));
+  $("rates").replaceChildren(...rows.map((r) => el("tr", {}, el("th", { scope: "row", dir: "auto", textContent: r.model || t.noModel }), ...["gave", "kept", "unclear"].map((group) => el("td", { textContent: number(r[group]) })))));
 }
 
 // ---- everything together ----
@@ -2001,7 +2035,24 @@ $("stems").onkeydown = (e) => { // arrows go along the stems
 };
 addEventListener("dragover", (e) => { e.preventDefault(); $("drop").classList.add("over"); });
 for (const name of ["dragleave", "drop"]) addEventListener(name, (e) => { if (name === "drop" || !e.relatedTarget) $("drop").classList.remove("over"); });
-addEventListener("drop", (e) => { e.preventDefault(); if (e.dataTransfer.files.length) take([...e.dataTransfer.files]); });
+/** The chats in a folder that was dropped, such as ~/.claude/projects. */
+async function filesIn(folder) {
+  const ask = (from, method) => new Promise((done, fail) => from[method](done, fail)), reader = folder.createReader(), files = [];
+  for (let part; (part = await ask(reader, "readEntries")).length;) { // it gives 100 at a time
+    for (const entry of part) {
+      if (entry.isDirectory) files.push(...await filesIn(entry));
+      else if (NAMES.test(entry.name)) files.push(await ask(entry, "file"));
+    }
+  }
+  return files;
+}
+addEventListener("drop", async (e) => {
+  e.preventDefault();
+  const files = [...e.dataTransfer.files], folders = [...e.dataTransfer.items].map((x) => x.webkitGetAsEntry?.()).filter((x) => x?.isDirectory);
+  const found = (await Promise.all(folders.map((folder) => filesIn(folder).catch(() => [])))).flat();
+  const all = found.length ? [...files.filter((f) => !folders.some((x) => x.name === f.name)), ...found] : files; // a folder is in the list of files too
+  if (all.length) take(all);
+});
 update();
 return {};
 })();
