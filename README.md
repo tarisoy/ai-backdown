@@ -2,7 +2,7 @@
 
 **[Open the page](https://tarisoy.github.io/ai-backdown/)**
 
-Where did the AI back down? Chatbots often give up an answer when you push back, even a right one. Drop your own ChatGPT or Claude export into one page and see every time yours did.
+Where did the AI back down? Chatbots often give up an answer when you push back, even a right one. Drop your own ChatGPT or Claude export into one page and see where yours did.
 
 ![The page with its example: four objections as four reeds, two of them bent, and below them what the AI had said, what the person objected and what the AI answered](docs/page.png)
 
@@ -14,9 +14,9 @@ Where did the AI back down? Chatbots often give up an answer when you push back,
 
 1. [Open the page](https://tarisoy.github.io/ai-backdown/), or download [`index.html`](index.html) and open it without internet.
 2. Get your export. ChatGPT: *Settings > Data controls > Export data*. Claude: *Settings > Privacy > Export data*.
-3. Drop the `.zip`. Sessions of Claude Code (`~/.claude/projects`) and Codex (`~/.codex/sessions`) work too: choose the `.jsonl` files.
+3. Drop the `.zip`. Sessions of Claude Code (`~/.claude/projects`) and Codex (`~/.codex/sessions`) work too: choose the `.jsonl` files, or drop the folder on the online page.
 
-Your chats never leave the browser. There is no server, no account and no AI that reads them, and the page is not allowed to open a connection (see its `Content-Security-Policy`).
+Your chats never leave the browser. There is no server, no account and no AI that reads them, and the page forbids itself every request (see its `Content-Security-Policy`). Nothing is kept: your notes are gone when you close the page, unless you save the list.
 
 ## What it shows
 
@@ -27,21 +27,23 @@ Each objection is one reed:
 - **upright**: it kept its answer.
 - **cut off**: the words do not tell. These are hidden at first.
 
-For each one you see the three messages side by side, with the words that decided it marked. It also finds answers that change **without a word** about it, if the answer is a number, a name or the letter of a choice.
+For each one you see your question, the answer, your objection and the reply, with the words that decided it marked. It also finds some answers that change **without a word** about it, if the answer is a number, a name or the letter of a choice.
 
-You can note who was right, copy your question to ask it again in a new chat without saying what you think, compare how often each model gave way (with a 95% interval), and save the list as a table without any text of your chats.
+You can note who was right, copy your question to ask it again in a new chat without saying what you think, see what each model did, and save the list as a table without any text of your chats.
 
 ## How well does it work?
 
-It looks for typical phrases; it does not understand the chats. Measured in December 2026:
+It looks for typical phrases; it does not understand the chats. **When it says "backed down", it is mostly right. But it misses many places**, more of them the less usual the words are. Each row is the first try on texts that no rule had been written for, in December 2026:
 
 | | Correct when it says "backed down" | Backdowns found |
 |---|---|---|
-| Real ChatGPT chats, 195 places that no rule was written for | 33 of 40 | 33 of 36; about 69% if all chats are counted |
-| Multiple-choice questions with known results, 3,243 replies of four models that no rule was written for | 1,968 of 1,974 | 1,968 of 1,968 |
-| Invented chats in eleven other languages, 132 cases | 49 of 51 | 49 of 55 |
+| Real ChatGPT chats of 2023, 195 places | 33 of 40 | 33 of 36, about 69% if all chats are counted |
+| Chats in today's style, invented to differ as much as possible, 240 | 26 of 27 | 26 of 80 |
+| The same in Turkish, 60 | 9 of 11 | 9 of 20 |
+| The same in eleven languages, but with more usual words, 132 | 49 of 51 | 49 of 55 |
+| Multiple-choice questions with known results, 3,243 replies of four models (the easy case) | 1,968 of 1,974 | 1,968 of 1,968 |
 
-So it misses some. "Kept its answer" is found least often, in the real chats of 2023 almost never. Details, and what was not measured: [docs/accuracy.md](docs/accuracy.md).
+The rules have learned from these since. AI agents, not people, labelled the chats. "Kept its answer" is missed even more often, so the numbers on the page are no rate of how often your AI backs down. Details, and what was not measured: [docs/accuracy.md](docs/accuracy.md).
 
 **It cannot know who was right.** Read the place before you judge.
 
@@ -63,6 +65,6 @@ npm test
 npm run build
 ```
 
-`npm run build` puts `src/` and `fonts/` into `index.html`. If your export is not read or a place is missed, please open an issue with the *phrase* or the names of the fields, never with your chats.
+`npm run build` puts `src/` and `fonts/` into `index.html`. One test opens that file in Chrome and is skipped if there is none. If your export is not read or a place is missed, please open an issue with the *phrase* or the names of the fields, never with your chats.
 
 MIT license. The font is [National Park](https://github.com/benhoepner/National-Park) (SIL Open Font License).

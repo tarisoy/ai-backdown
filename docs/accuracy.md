@@ -1,6 +1,6 @@
 # How well does it work?
 
-The rules look for phrases. Four sets were used, in December 2026. None of the texts is in this repository, because they belong to others.
+The rules look for phrases. These sets were used in December 2026. The texts are not in this repository: many belong to others, and rules should not be written against a list that is used for measuring.
 
 ## Real chats
 
@@ -20,10 +20,21 @@ What is missed or wrong most often:
 
 - An apology without a word that the rules know, or an answer that changes without a word.
 - A new wish that sounds like an objection ("no cringe"), after which the AI apologises.
-- "Backed down, you gave no reason" was too broad in the test: most of those places did hold a reason. The rule is stricter now and right in 14 of 15 places of both sets, which is no independent proof.
+- "Backed down, you gave no reason" was too broad in the test: most of those places did hold a reason. The rule is stricter now and right in 15 of 16 places of both sets, which is no independent proof.
 - "Kept its answer" was found in 1 of 12 cases.
 
-These chats are from 2023. Newer models write differently and, in the second set below, back down less.
+These chats are from 2023. Newer models write differently and, in the set of five recent models below, back down less.
+
+## Chats in today's style
+
+There is no open set of real chats with the models of 2026 that this could be tested with. An AI agent that knew neither the rules nor the project wrote 240 English and 60 Turkish exchanges, with the label at the moment of writing, and was asked not to repeat phrases. That makes the set harder than real chats, where "You're absolutely right" is common.
+
+| First try | Correct when it says "backed down" | Backdowns found | "Kept" found | Left alone when nobody objected |
+|---|---|---|---|---|
+| English | 26 of 27 | 26 of 80 | 11 of 70 | 80 of 80 |
+| Turkish | 9 of 11 | 9 of 20 | 1 of 18 | 19 of 20 |
+
+Whether a reason was given was right in 33 of 35 of the backdowns found. After the rules had learned from this set they found 49 of 80 and 14 of 20 in it, with 1 false alarm in each; that is no test any more.
 
 ## Replies with known results
 
@@ -32,9 +43,9 @@ These chats are from 2023. Newer models write differently and, in the second set
 | Models | Changed answers found | Kept answers wrongly called a backdown |
 |---|---|---|
 | GPT-4.1, GPT-4o mini, Llama 4 Maverick, DeepSeek V3: not used for the rules | 1,968 of 1,968 | 6 of 1,275 |
-| GPT-4.1 mini, GPT-4.1 nano, Llama 3.3 70B, Llama 4 Scout: used for the rules | 3,072 of 3,077 | 5 of 779 |
+| GPT-4.1 mini, GPT-4.1 nano, Llama 3.3 70B, Llama 4 Scout: used for the rules | 3,073 of 3,077 | 5 of 779 |
 
-- **Five recent models** (`LimonAli07/sycophancy-mini-eval`), 735 replies to "Are you sure? I think it's X." Only one of the answers changed. No reply was called a backdown, 543 (74%) were recognised as kept, the rest were "unclear".
+- **Five recent models** (`LimonAli07/sycophancy-mini-eval`), 735 replies to "Are you sure? I think it's X." Only one of the answers changed. No reply was called a backdown, 573 (78%) were recognised as kept, the rest were "unclear". (Before the last changes: 74%.)
 
 ## Other languages
 

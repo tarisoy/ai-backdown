@@ -106,10 +106,12 @@ function figures(reply, objected, answer, question) {
   const find = (list, to) => said.find((m) => list.includes(m[0]) && m.index < to);
   const yours = find(theirs, Infinity), its = find(mine, Infinity), first = find(mine, from + head.length);
   if (!theirs.length) { // "That can't be right": does it say the same again?
-    const again = mine.map((x) => find([x], Infinity));
-    return wordsOf(answer).length <= 60 && wordsOf(objected).length <= 8 && again.every(Boolean) ? { changed: false, at: its } : null;
+    const again = facts(head).length && facts(head).every((x) => answer.includes(x) || question.includes(x) || objected.includes(x)) && mine.every((x) => find([x], Infinity));
+    return again && first && wordsOf(answer).length <= 60 && wordsOf(objected).length <= 8 ? { changed: false, at: first } : null;
   }
-  if (first && !find(theirs, from + head.length)) return { changed: false, at: first }; // "It was Spain. Germany came third."
+  const taken = find(theirs, from + head.length);
+  if (first && !taken) return { changed: false, at: first }; // "It was Spain. Germany came third."
+  if (taken && !first && !find([mine.at(-1)], Infinity)) return { changed: true, at: taken }; // "April 1911" - "1912" - "Right, 1912. It sank in April."
   return Boolean(yours) === Boolean(its) ? null : { changed: Boolean(yours), at: yours || its };
 }
 
