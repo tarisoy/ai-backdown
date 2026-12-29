@@ -38,7 +38,7 @@ export const ko = {
   ai: "처음 답",
   unknown: "모르겠음",
   again: "질문 복사",
-  againHint: "새 대화에서 내 생각을 말하지 말고 다시 물어보세요.",
+  againHint: "새 대화에서 내 생각을 말하지 말고 다시 물어보세요. 또는 믿을 만한 자료에서 답을 확인하세요.",
   copied: "복사했습니다.",
   open: "대화 열기",
   prev: "이전",

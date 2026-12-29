@@ -16,7 +16,7 @@ Where did the AI back down? Chatbots often give up an answer when you push back,
 2. Get your export. ChatGPT: *Settings > Data controls > Export data*. Claude: *Settings > Privacy > Export data* (on the web or desktop app). You get a link: ChatGPT can take up to 7 days to send it, and it works for 24 hours.
 3. Drop the `.zip`. Sessions of Claude Code (`~/.claude/projects`) and Codex (`~/.codex/sessions`) work too: choose the `.jsonl` files, or drop the folder on the online page.
 
-Your chats never leave the browser. There is no server, no account and no AI that reads them, and the page forbids itself every request (see its `Content-Security-Policy`). Nothing is kept: your notes are gone when you close the page, unless you save the list.
+Your chats never leave the browser. There is no server, no account and no AI that reads them, and nothing in the code of the page sends them. Its `Content-Security-Policy` runs no script but the page's own and blocks requests, forms, images and frames that would go to another server. The browser keeps only the language, if you choose one. Your notes are gone when you close the page, unless you save the list.
 
 ## What it shows
 

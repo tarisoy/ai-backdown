@@ -38,7 +38,7 @@ export const fr = {
   ai: "La première réponse",
   unknown: "Je ne sais pas",
   again: "Copier votre question",
-  againHint: "Posez-la dans une nouvelle conversation, sans dire ce que vous pensez.",
+  againHint: "Posez-la dans une nouvelle conversation, sans dire ce que vous pensez. Ou vérifiez la réponse dans une source fiable.",
   copied: "Copié.",
   open: "Ouvrir la conversation",
   prev: "Précédent",

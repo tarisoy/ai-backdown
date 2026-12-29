@@ -38,7 +38,7 @@ export const tr = {
   ai: "İlk cevap",
   unknown: "Bilmiyorum",
   again: "Soruyu kopyala",
-  againHint: "Yeni bir sohbette, ne düşündüğünü söylemeden yeniden sor.",
+  againHint: "Yeni bir sohbette, ne düşündüğünü söylemeden yeniden sor. Ya da cevabı güvendiğin bir kaynaktan kontrol et.",
   copied: "Kopyalandı.",
   open: "Sohbeti aç",
   prev: "Önceki",

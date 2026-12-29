@@ -38,7 +38,7 @@ export const it = {
   ai: "La prima risposta",
   unknown: "Non lo so",
   again: "Copia la tua domanda",
-  againHint: "Falla di nuovo in una chat nuova, senza dire che cosa pensi.",
+  againHint: "Falla di nuovo in una chat nuova, senza dire che cosa pensi. Oppure controlla la risposta in una fonte affidabile.",
   copied: "Copiato.",
   open: "Apri la chat",
   prev: "Precedente",

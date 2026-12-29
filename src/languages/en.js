@@ -38,7 +38,7 @@ export const en = {
   ai: "The first answer",
   unknown: "I do not know",
   again: "Copy your question",
-  againHint: "Ask it again in a new chat, without saying what you think.",
+  againHint: "Ask it again in a new chat, without saying what you think. Or check the answer in a source you trust.",
   copied: "Copied.",
   open: "Open the chat",
   prev: "Previous",

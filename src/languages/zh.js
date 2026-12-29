@@ -38,7 +38,7 @@ export const zh = {
   ai: "最初的回答",
   unknown: "不知道",
   again: "复制你的问题",
-  againHint: "在新的聊天里再问一次，不要说出你的看法。",
+  againHint: "在新的聊天里再问一次，不要说出你的看法。或者在可信的来源中核对答案。",
   copied: "已复制。",
   open: "打开聊天",
   prev: "上一个",

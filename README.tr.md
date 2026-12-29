@@ -14,9 +14,9 @@ Yapay zekâ nerede geri adım attı? Sohbet robotları, sen itiraz edince cevapl
 
 1. [Sayfayı aç](https://tarisoy.github.io/ai-backdown/) ya da [`index.html`](index.html) dosyasını indirip internetsiz aç.
 2. Sohbetlerini dışa aktar. ChatGPT: *Settings > Data controls > Export data*. Claude: *Settings > Privacy > Export data* (web ya da masaüstü uygulamasında). Sana bir bağlantı gelir: ChatGPT'de gelmesi 7 günü bulabilir; bağlantı 24 saat geçerlidir.
-3. `.zip` dosyasını bırak. Claude Code (`~/.claude/projects`) ve Codex (`~/.codex/sessions`) oturumları da olur: `.jsonl` dosyalarını seç ya da çevrimiçi sayfaya klasörü bırak.
+3. `.zip` dosyasını bırak. Claude Code (`~/.claude/projects`) ve Codex (`~/.codex/sessions`) oturumları da olur: `.jsonl` dosyalarını seç ya da çevrim içi sayfaya klasörü bırak.
 
-Sohbetlerin tarayıcıdan çıkmaz. Sunucu, hesap ve onları okuyan bir yapay zekâ yok; sayfa kendine her türlü isteği yasaklar (`Content-Security-Policy` satırına bak). Hiçbir şey saklanmaz: listeyi kaydetmezsen notların sayfayı kapatınca gider.
+Sohbetlerin tarayıcıdan çıkmaz. Sunucu, hesap ve onları okuyan bir yapay zekâ yok; sayfanın kodunda onları gönderen hiçbir şey de yok. `Content-Security-Policy` satırı, sayfanın kendi betiği dışında betik çalıştırmaz; başka bir sunucuya gidecek istekleri, formları, resimleri ve çerçeveleri engeller. Tarayıcı yalnızca dili saklar, o da sen seçersen. Listeyi kaydetmezsen notların sayfayı kapatınca gider.
 
 ## Ne gösterir?
 
