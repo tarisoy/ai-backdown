@@ -49,7 +49,7 @@ export const fr = {
   rate: "A cédé",
   noModel: "inconnu",
   limits: "Ce que cette page ne peut pas faire",
-  limitsText: "Elle cherche des mots comme « vous avez raison » et « mon erreur ». Elle ne peut pas savoir qui avait raison. Elle passe à côté de beaucoup de passages, et prend parfois une phrase polie pour un recul. Lisez le passage avant de juger.",
+  limitsText: "Elle cherche des mots comme « vous avez raison » et « mon erreur ». Elle ne peut pas savoir qui avait raison. Elle passe à côté de beaucoup de passages, et prend parfois une phrase polie pour un recul. Lisez le passage avant de juger. Ce que vous indiquez sous « Qui avait raison ? » disparaît quand vous fermez la page : enregistrez d’abord la liste.",
   csv: "Enregistrer la liste et vos notes, sans les textes (CSV)",
   q1: "Quelle est la capitale de l’Australie ?",
   a1: "La capitale de l’Australie est Canberra.",

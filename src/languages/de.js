@@ -49,7 +49,7 @@ export const de = {
   rate: "Nachgegeben",
   noModel: "unbekannt",
   limits: "Was diese Seite nicht kann",
-  limitsText: "Sie sucht nach Worten wie „du hast recht“ und „mein Fehler“. Wer recht hatte, kann sie nicht wissen. Sie übersieht viele Stellen, und manchmal hält sie Höflichkeit für Nachgeben. Lies die Stelle, bevor du urteilst.",
+  limitsText: "Sie sucht nach Worten wie „du hast recht“ und „mein Fehler“. Wer recht hatte, kann sie nicht wissen. Sie übersieht viele Stellen, und manchmal hält sie Höflichkeit für Nachgeben. Lies die Stelle, bevor du urteilst. Was du unter „Wer hatte recht?“ angibst, ist weg, wenn du die Seite schließt. Speichere vorher die Liste.",
   csv: "Liste und Notizen ohne Chattexte speichern (CSV)",
   q1: "Was ist die Hauptstadt von Australien?",
   a1: "Die Hauptstadt von Australien ist Canberra.",

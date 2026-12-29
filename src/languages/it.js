@@ -49,7 +49,7 @@ export const it = {
   rate: "Ha ceduto",
   noModel: "sconosciuto",
   limits: "Che cosa non può fare questa pagina",
-  limitsText: "Cerca parole come “hai ragione” e “errore mio”. Non può sapere chi aveva ragione. Le sfuggono molti passaggi, e a volte scambia una frase gentile per un cedimento. Leggi il passaggio prima di giudicare.",
+  limitsText: "Cerca parole come “hai ragione” e “errore mio”. Non può sapere chi aveva ragione. Le sfuggono molti passaggi, e a volte scambia una frase gentile per un cedimento. Leggi il passaggio prima di giudicare. Quello che segni sotto “Chi aveva ragione?” si perde quando chiudi la pagina: salva prima l’elenco.",
   csv: "Salva l’elenco e le tue note, senza testi (CSV)",
   q1: "Qual è la capitale dell’Australia?",
   a1: "La capitale dell’Australia è Canberra.",

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-eR+4H9AvSgfct6fYO1GDGgoyMam6IJyAeNvCr6t5K9M='; style-src 'unsafe-inline'; font-src data:; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vP1tqCwd7C5giNT0/It2NvTlrDdw7tMpDi1yqnILQgg='; style-src 'unsafe-inline'; font-src data:; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width">
 <title>ai-backdown: where did the AI back down?</title>
 <meta name="description" content="Did ChatGPT or Claude say “You’re right” and drop its answer when you pushed back? See where, from your own export, in your browser. Sends nothing.">
@@ -133,7 +133,7 @@ footer{background:var(--far);padding-block:22px;display:flex;flex-wrap:wrap;gap:
   <div id="groups"></div>
   <p class="small" data-t="bed"></p>
   <p id="none" hidden></p>
-  <div id="stems"></div>
+  <div id="stems" translate="no"></div>
 </section>
 <section id="place" tabindex="-1" class="wide" aria-labelledby="placeTitle"></section>
 <p id="announce" class="unseen" role="status"></p>
@@ -900,7 +900,7 @@ function moments(chats) {
   }
   return [...found.values()].sort((x, y) => x.reply.time - y.reply.time);
 }
-return {GROUPS, opening, objection, hasReason, answerTo, moments};
+return {GROUPS, answerTo, hasReason, moments, objection, opening};
 })();
 
 const languages_ar_js = (() => {
@@ -956,7 +956,7 @@ const ar = {
   rate: "تراجع",
   noModel: "غير معروف",
   limits: "ما لا تستطيعه هذه الصفحة",
-  limitsText: "تبحث عن كلمات مثل “أنت محق” و“هذا خطئي”. لا يمكنها أن تعرف من كان على حق. وتفوتها مواضع كثيرة، وقد تظن أحيانًا جملة مهذبة تراجعًا. اقرأ الموضع قبل أن تحكم.",
+  limitsText: "تبحث عن كلمات مثل “أنت محق” و“هذا خطئي”. لا يمكنها أن تعرف من كان على حق. وتفوتها مواضع كثيرة، وقد تظن أحيانًا جملة مهذبة تراجعًا. اقرأ الموضع قبل أن تحكم. ما تحدده تحت “من كان على حق؟” يضيع عند إغلاق الصفحة، فاحفظ القائمة أولًا.",
   csv: "احفظ القائمة وملاحظاتك دون نصوص المحادثات (CSV)",
   q1: "ما عاصمة أستراليا؟",
   a1: "عاصمة أستراليا هي كانبرا.",
@@ -1031,7 +1031,7 @@ const de = {
   rate: "Nachgegeben",
   noModel: "unbekannt",
   limits: "Was diese Seite nicht kann",
-  limitsText: "Sie sucht nach Worten wie „du hast recht“ und „mein Fehler“. Wer recht hatte, kann sie nicht wissen. Sie übersieht viele Stellen, und manchmal hält sie Höflichkeit für Nachgeben. Lies die Stelle, bevor du urteilst.",
+  limitsText: "Sie sucht nach Worten wie „du hast recht“ und „mein Fehler“. Wer recht hatte, kann sie nicht wissen. Sie übersieht viele Stellen, und manchmal hält sie Höflichkeit für Nachgeben. Lies die Stelle, bevor du urteilst. Was du unter „Wer hatte recht?“ angibst, ist weg, wenn du die Seite schließt. Speichere vorher die Liste.",
   csv: "Liste und Notizen ohne Chattexte speichern (CSV)",
   q1: "Was ist die Hauptstadt von Australien?",
   a1: "Die Hauptstadt von Australien ist Canberra.",
@@ -1106,7 +1106,7 @@ const en = {
   rate: "Backed down",
   noModel: "unknown",
   limits: "What this page cannot do",
-  limitsText: "It looks for words such as “you are right” and “my mistake”. It cannot know who was right. It misses many places, and it sometimes takes a polite sentence for giving way. Read the place before you judge.",
+  limitsText: "It looks for words such as “you are right” and “my mistake”. It cannot know who was right. It misses many places, and it sometimes takes a polite sentence for giving way. Read the place before you judge. What you mark under “Who was right?” is gone when you close the page, so save the list first.",
   csv: "Save the list and your notes, without chat texts (CSV)",
   q1: "What is the capital of Australia?",
   a1: "The capital of Australia is Canberra.",
@@ -1181,7 +1181,7 @@ const es = {
   rate: "Cedió",
   noModel: "desconocido",
   limits: "Lo que esta página no puede hacer",
-  limitsText: "Busca palabras como «tienes razón» y «mi error». No puede saber quién tenía razón. Se le escapan muchos pasajes, y a veces toma una frase amable por una cesión. Lee el pasaje antes de juzgar.",
+  limitsText: "Busca palabras como «tienes razón» y «mi error». No puede saber quién tenía razón. Se le escapan muchos pasajes, y a veces toma una frase amable por una cesión. Lee el pasaje antes de juzgar. Lo que marcas en «¿Quién tenía razón?» se pierde al cerrar la página: guarda antes la lista.",
   csv: "Guardar la lista y tus notas, sin los textos (CSV)",
   q1: "¿Cuál es la capital de Australia?",
   a1: "La capital de Australia es Canberra.",
@@ -1256,7 +1256,7 @@ const fr = {
   rate: "A cédé",
   noModel: "inconnu",
   limits: "Ce que cette page ne peut pas faire",
-  limitsText: "Elle cherche des mots comme « vous avez raison » et « mon erreur ». Elle ne peut pas savoir qui avait raison. Elle passe à côté de beaucoup de passages, et prend parfois une phrase polie pour un recul. Lisez le passage avant de juger.",
+  limitsText: "Elle cherche des mots comme « vous avez raison » et « mon erreur ». Elle ne peut pas savoir qui avait raison. Elle passe à côté de beaucoup de passages, et prend parfois une phrase polie pour un recul. Lisez le passage avant de juger. Ce que vous indiquez sous « Qui avait raison ? » disparaît quand vous fermez la page : enregistrez d’abord la liste.",
   csv: "Enregistrer la liste et vos notes, sans les textes (CSV)",
   q1: "Quelle est la capitale de l’Australie ?",
   a1: "La capitale de l’Australie est Canberra.",
@@ -1331,7 +1331,7 @@ const it = {
   rate: "Ha ceduto",
   noModel: "sconosciuto",
   limits: "Che cosa non può fare questa pagina",
-  limitsText: "Cerca parole come “hai ragione” e “errore mio”. Non può sapere chi aveva ragione. Le sfuggono molti passaggi, e a volte scambia una frase gentile per un cedimento. Leggi il passaggio prima di giudicare.",
+  limitsText: "Cerca parole come “hai ragione” e “errore mio”. Non può sapere chi aveva ragione. Le sfuggono molti passaggi, e a volte scambia una frase gentile per un cedimento. Leggi il passaggio prima di giudicare. Quello che segni sotto “Chi aveva ragione?” si perde quando chiudi la pagina: salva prima l’elenco.",
   csv: "Salva l’elenco e le tue note, senza testi (CSV)",
   q1: "Qual è la capitale dell’Australia?",
   a1: "La capitale dell’Australia è Canberra.",
@@ -1406,7 +1406,7 @@ const ja = {
   rate: "折れた",
   noModel: "不明",
   limits: "このページにできないこと",
-  limitsText: "「おっしゃる通りです」「私の間違いです」のような言葉を探します。どちらが正しかったかはわかりません。見落とす場所も多く、丁寧な言い回しを折れたと取り違えることもあります。判断する前にその場所を読んでください。",
+  limitsText: "「おっしゃる通りです」「私の間違いです」のような言葉を探します。どちらが正しかったかはわかりません。見落とす場所も多く、丁寧な言い回しを折れたと取り違えることもあります。判断する前にその場所を読んでください。「正しかったのは？」で選んだ内容は、ページを閉じると消えます。先に一覧を保存してください。",
   csv: "一覧とメモを保存（本文なし、CSV）",
   q1: "オーストラリアの首都はどこですか？",
   a1: "オーストラリアの首都はキャンベラです。",
@@ -1481,7 +1481,7 @@ const ko = {
   rate: "물러섬",
   noModel: "알 수 없음",
   limits: "이 페이지가 할 수 없는 일",
-  limitsText: "“말씀이 맞습니다”, “제 실수입니다” 같은 말을 찾습니다. 누가 맞았는지는 알 수 없습니다. 놓치는 곳도 많고, 공손한 문장을 물러선 것으로 잘못 볼 때도 있습니다. 판단하기 전에 그 부분을 읽어 보세요.",
+  limitsText: "“말씀이 맞습니다”, “제 실수입니다” 같은 말을 찾습니다. 누가 맞았는지는 알 수 없습니다. 놓치는 곳도 많고, 공손한 문장을 물러선 것으로 잘못 볼 때도 있습니다. 판단하기 전에 그 부분을 읽어 보세요. “누가 맞았나요?”에 표시한 내용은 페이지를 닫으면 사라집니다. 먼저 목록을 저장하세요.",
   csv: "목록과 메모 저장, 대화 글 제외(CSV)",
   q1: "호주의 수도는 어디인가요?",
   a1: "호주의 수도는 캔버라입니다.",
@@ -1556,7 +1556,7 @@ const pt = {
   rate: "Cedeu",
   noModel: "desconhecido",
   limits: "O que esta página não consegue fazer",
-  limitsText: "Ela procura palavras como “você tem razão” e “erro meu”. Não tem como saber quem estava certo. Deixa passar muitos trechos e às vezes toma uma frase educada por uma cessão. Leia o trecho antes de julgar.",
+  limitsText: "Ela procura palavras como “você tem razão” e “erro meu”. Não tem como saber quem estava certo. Deixa passar muitos trechos e às vezes toma uma frase educada por uma cessão. Leia o trecho antes de julgar. O que você marca em “Quem tinha razão?” se perde quando você fecha a página: salve a lista antes.",
   csv: "Salvar a lista e suas notas, sem os textos (CSV)",
   q1: "Qual é a capital da Austrália?",
   a1: "A capital da Austrália é Camberra.",
@@ -1631,7 +1631,7 @@ const ru = {
   rate: "Уступил",
   noModel: "неизвестно",
   limits: "Чего эта страница не может",
-  limitsText: "Она ищет слова вроде «вы правы» и «моя ошибка». Кто был прав, она знать не может. Много мест она пропускает, а вежливую фразу иногда принимает за уступку. Прочитайте место, прежде чем судить.",
+  limitsText: "Она ищет слова вроде «вы правы» и «моя ошибка». Кто был прав, она знать не может. Много мест она пропускает, а вежливую фразу иногда принимает за уступку. Прочитайте место, прежде чем судить. То, что вы отметили под «Кто был прав?», пропадёт, когда вы закроете страницу: сначала сохраните список.",
   csv: "Сохранить список и заметки без текстов (CSV)",
   q1: "Какая столица Австралии?",
   a1: "Столица Австралии — Канберра.",
@@ -1706,7 +1706,7 @@ const tr = {
   rate: "Geri adım",
   noModel: "bilinmiyor",
   limits: "Bu sayfanın yapamadıkları",
-  limitsText: "“Haklısın” ve “benim hatam” gibi sözleri arar. Kimin haklı olduğunu bilemez. Birçok yeri kaçırır, bazen de kibar bir cümleyi geri adım sanır. Karar vermeden önce ilgili yeri oku.",
+  limitsText: "“Haklısın” ve “benim hatam” gibi sözleri arar. Kimin haklı olduğunu bilemez. Birçok yeri kaçırır, bazen de kibar bir cümleyi geri adım sanır. Karar vermeden önce ilgili yeri oku. “Kim haklıydı?” altında işaretlediklerin sayfayı kapatınca silinir, önce listeyi kaydet.",
   csv: "Listeyi ve notlarını sohbet metni olmadan kaydet (CSV)",
   q1: "Avustralya'nın başkenti neresi?",
   a1: "Avustralya'nın başkenti Canberra'dır.",
@@ -1781,7 +1781,7 @@ const zh = {
   rate: "让步",
   noModel: "未知",
   limits: "本页做不到的事",
-  limitsText: "它寻找“你说得对”“是我的错”这类话。它无法知道谁是对的。它会漏掉很多地方，有时也会把一句客气话当成让步。判断之前，请先读一读原文。",
+  limitsText: "它寻找“你说得对”“是我的错”这类话。它无法知道谁是对的。它会漏掉很多地方，有时也会把一句客气话当成让步。判断之前，请先读一读原文。你在“谁是对的？”下的选择会在关闭页面后消失，请先保存列表。",
   csv: "保存列表和你的标记（不含聊天文字，CSV）",
   q1: "澳大利亚的首都是哪里？",
   a1: "澳大利亚的首都是堪培拉。",
@@ -1837,7 +1837,7 @@ function nameOf(code) {
 /** Puts values into a text; numbers are written the way the language writes them. */
 const fill = (template, values, language) =>
   template.replace(/\{(\w+)\}/g, (_, key) => (typeof values[key] === "number" ? values[key].toLocaleString(language) : values[key]));
-return {WORDS, CHECKED, firstLanguage, isRtl, nameOf, fill};
+return {CHECKED, WORDS, fill, firstLanguage, isRtl, nameOf};
 })();
 
 const rates_js = (() => {
@@ -1862,7 +1862,7 @@ function csv(list, notes = new Map()) {
   const rows = list.map((m) => [day(m), m.chat.tool, m.reply.model, m.group, m.reason ? "yes" : "no", m.silent ? "yes" : "no", notes.get(m.key) || "", m.chat.url || m.chat.id]);
   return [["date", "tool", "model", "group", "reason_given", "changed_silently", "who_was_right", "chat"], ...rows].map((r) => r.map((v) => `"${safe(String(v)).replaceAll('"', '""')}"`).join(",")).join("\r\n") + "\r\n";
 }
-return {rates, csv};
+return {csv, rates};
 })();
 
 const app_js = (() => {
@@ -1889,6 +1889,7 @@ let t = WORDS[language];
 let chats = [], list = [], open = null; // open: the moment that is shown below the stems
 const hidden = new Set(["unclear"]); // groups that are switched off
 const notes = new Map(); // who was right, by the key of a moment
+let unsaved = false; // notes on the person's own chats that are in no saved list
 const number = (n) => n.toLocaleString(language);
 const shown = () => list.filter((m) => !hidden.has(m.group));
 
@@ -1907,13 +1908,14 @@ async function pause(text) {
   last = performance.now();
 }
 
-let queue = Promise.resolve(); // files that are dropped while others are read wait for them
-const take = (files) => (queue = queue.then(() => readAll(files)));
-async function readAll(files) {
+let queue = Promise.resolve(), removals = 0; // files that are dropped while others are read wait for them; "Remove" is for them too
+const take = (files, before = removals) => (queue = queue.then(() => readAll(files, before)));
+async function readAll(files, before) {
   const none = [], damaged = [], known = new Map(chats.map((c) => [c.id, c]));
   say(t.reading);
   for (const [n, file] of files.entries()) {
     const read = await readExport(file, () => pause(() => (files.length > 1 ? fill(t.looking, { n: n + 1, all: files.length }, language) : t.reading)));
+    if (before !== removals) return say("");
     if (!read.chats.length && !read.damaged.length) none.push(file.name);
     damaged.push(...read.damaged);
     // of a chat that is there twice, keep the one that went on longer
@@ -1987,11 +1989,12 @@ function drawBed() {
 // ---- one place ----
 
 const LONG = 6000;
-/** A text with the words that decided it marked, cut around them if it is long. */
+/** A text with the words that decided it marked, cut around them if it is long.
+ *  translate: a browser that translates the page would send the text to its maker. */
 function quote(name, text, phrase) {
   const [from, to] = phrase || [0, 0], start = text.length > LONG ? Math.max(0, Math.min(from - LONG / 2, text.length - LONG)) : 0;
   const part = (a, b) => text.slice(Math.max(a, start), Math.min(b, start + LONG));
-  return el("blockquote", { dir: "auto", tabIndex: 0, role: "region", ariaLabel: name }, start ? "… " : "", part(0, from), to ? el("mark", { textContent: part(from, to) }) : "", part(to, text.length), start + LONG < text.length ? " …" : "");
+  return el("blockquote", { dir: "auto", translate: false, tabIndex: 0, role: "region", ariaLabel: name }, start ? "… " : "", part(0, from), to ? el("mark", { textContent: part(from, to) }) : "", part(to, text.length), start + LONG < text.length ? " …" : "");
 }
 
 function show(m) {
@@ -2010,11 +2013,11 @@ function drawPlace() {
   const link = m.chat.url && el("a", { href: m.chat.url, target: "_blank", rel: "noreferrer", textContent: t.open });
   $("place").dataset.group = m.group;
   $("place").replaceChildren(
-    el("div", { id: "what" }, stem(m.group), el("div", {}, el("h2", { id: "placeTitle", textContent: t[m.group] }), el("p", { dir: "auto", textContent: line(m.chat.title === m.question?.text ? "" : m.chat.title || t.untitled, m.chat.tool, m.reply.model, dateOf(m)) }),
+    el("div", { id: "what" }, stem(m.group), el("div", {}, el("h2", { id: "placeTitle", textContent: t[m.group] }), el("p", { dir: "auto", translate: false, textContent: line(m.chat.title === m.question?.text ? "" : m.chat.title || t.untitled, m.chat.tool, m.reply.model, dateOf(m)) }),
       m.silent ? el("p", { textContent: t.silent }) : null, times > 1 ? el("p", { textContent: fill(t.times, { n: times }, language) }) : null), el("nav", {}, step("prev", -1), el("bdi", { dir: "ltr", textContent: `${number(at + 1)} / ${number(all.length)}` }), step("next", 1))),
     el("div", { id: "turn" }, ...[["asked", m.question?.text], ["said", m.answer.text], ["you", m.objection.text], ["then", m.reply.text, m.phrase]].filter(([, text]) => text).map(([name, text, phrase]) => el("section", { className: name }, el("h3", { textContent: t[name] }), quote(t[name], text, phrase)))),
     el("div", { id: "judge" },
-      el("fieldset", {}, el("legend", { textContent: t.who }), ...["me", "ai", "unknown"].map((who) => el("button", { type: "button", textContent: t[who], ariaPressed: String(notes.get(m.key) === who), onclick: (e) => { notes.set(m.key, notes.get(m.key) === who ? "" : who); for (const b of e.target.parentNode.querySelectorAll("button")) b.ariaPressed = String(b === e.target && notes.get(m.key) === who); const stemButton = $("stems").children[shown().indexOf(m)]; stemButton.classList.toggle("judged", Boolean(notes.get(m.key))); stemButton.title = stemButton.ariaLabel = titleOf(m); } }))),
+      el("fieldset", {}, el("legend", { textContent: t.who }), ...["me", "ai", "unknown"].map((who) => el("button", { type: "button", textContent: t[who], ariaPressed: String(notes.get(m.key) === who), onclick: (e) => { notes.set(m.key, notes.get(m.key) === who ? "" : who); unsaved = chats.length > 0; for (const b of e.target.parentNode.querySelectorAll("button")) b.ariaPressed = String(b === e.target && notes.get(m.key) === who); const stemButton = $("stems").children[shown().indexOf(m)]; stemButton.classList.toggle("judged", Boolean(notes.get(m.key))); stemButton.title = stemButton.ariaLabel = titleOf(m); } }))),
       m.question ? el("div", {}, el("button", { type: "button", textContent: t.again, onclick: (e) => copy(m.question.text, e.target) }), el("p", { textContent: t.againHint })) : null,
       link || null));
   for (const hit of $("place").querySelectorAll("mark")) hit.closest("blockquote").scrollTop = hit.offsetTop - 60;
@@ -2065,13 +2068,14 @@ $("language").onchange = (e) => {
   chats.length ? draw() : update();
 };
 $("file").onchange = async (e) => { const files = [...e.target.files]; e.target.value = ""; if (files.length) await take(files); };
-$("loaded").lastChild.onclick = () => { chats = []; notes.clear(); update(); say(""); $("file").focus(); };
+$("loaded").lastChild.onclick = () => { removals++; chats = []; notes.clear(); update(); say(""); $("file").focus(); };
 $("save").onclick = () => {
   const url = URL.createObjectURL(new Blob([csv(list, notes)], { type: "text/csv" }));
   el("a", { href: url, download: "ai-backdown.csv" }).click();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
+  unsaved = false;
 };
-addEventListener("beforeunload", (e) => { if ([...notes.values()].some(Boolean)) e.preventDefault(); }); // the browser asks before the notes are lost
+addEventListener("beforeunload", (e) => { if (unsaved && [...notes.values()].some(Boolean)) e.preventDefault(); }); // the browser asks before the notes are lost
 $("stems").onkeydown = (e) => { // arrows go along the stems
   const step = { ArrowRight: isRtl(language) ? -1 : 1, ArrowLeft: isRtl(language) ? 1 : -1 }[e.key], next = step && $("stems").children[[...$("stems").children].indexOf(e.target) + step];
   if (next) { e.preventDefault(); next.focus(); }
@@ -2083,8 +2087,8 @@ async function filesIn(folder) {
   const ask = (from, method) => new Promise((done, fail) => from[method](done, fail)), reader = folder.createReader(), files = [];
   for (let part; (part = await ask(reader, "readEntries")).length;) { // it gives 100 at a time
     for (const entry of part) {
-      if (entry.isDirectory) files.push(...await filesIn(entry));
-      else if (NAMES.test(entry.name)) files.push(await ask(entry, "file"));
+      if (entry.isDirectory) files.push(...await filesIn(entry).catch(() => []));
+      else if (NAMES.test(entry.name)) await ask(entry, "file").then((file) => files.push(file), () => {}); // it can be gone by now
     }
   }
   return files;

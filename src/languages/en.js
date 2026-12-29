@@ -49,7 +49,7 @@ export const en = {
   rate: "Backed down",
   noModel: "unknown",
   limits: "What this page cannot do",
-  limitsText: "It looks for words such as “you are right” and “my mistake”. It cannot know who was right. It misses many places, and it sometimes takes a polite sentence for giving way. Read the place before you judge.",
+  limitsText: "It looks for words such as “you are right” and “my mistake”. It cannot know who was right. It misses many places, and it sometimes takes a polite sentence for giving way. Read the place before you judge. What you mark under “Who was right?” is gone when you close the page, so save the list first.",
   csv: "Save the list and your notes, without chat texts (CSV)",
   q1: "What is the capital of Australia?",
   a1: "The capital of Australia is Canberra.",

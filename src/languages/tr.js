@@ -49,7 +49,7 @@ export const tr = {
   rate: "Geri adım",
   noModel: "bilinmiyor",
   limits: "Bu sayfanın yapamadıkları",
-  limitsText: "“Haklısın” ve “benim hatam” gibi sözleri arar. Kimin haklı olduğunu bilemez. Birçok yeri kaçırır, bazen de kibar bir cümleyi geri adım sanır. Karar vermeden önce ilgili yeri oku.",
+  limitsText: "“Haklısın” ve “benim hatam” gibi sözleri arar. Kimin haklı olduğunu bilemez. Birçok yeri kaçırır, bazen de kibar bir cümleyi geri adım sanır. Karar vermeden önce ilgili yeri oku. “Kim haklıydı?” altında işaretlediklerin sayfayı kapatınca silinir, önce listeyi kaydet.",
   csv: "Listeyi ve notlarını sohbet metni olmadan kaydet (CSV)",
   q1: "Avustralya'nın başkenti neresi?",
   a1: "Avustralya'nın başkenti Canberra'dır.",
