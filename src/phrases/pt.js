@@ -4,6 +4,7 @@ export const pt = {
   deny: ["^não\\b", "(?:isso|isto|a resposta|a tua resposta|a sua resposta|sua resposta)(?: \\p{L}+)? (?:é|está|era) (?:incorret[oa]|fals[oa]|errad[oa])", "(?:isso |isto )?não (?:é|está) (?:corret[oa]|cert[oa]|verdade|bem|assim|o que)", "(?:estás|está|você está) (?:errad[oa]|enganad[oa])", "(?:você|tu) (?:errou|erraste|esqueceu|esqueceste|se enganou|enganaste-te)", "^errado", "^incorreto", "(?:cometeu|cometeste)[^.?!]{0,20}erro", "(?:discordo|não concordo)", "^na verdade", "não (?:acho|creio|penso)"],
   wish: ["^(?:ok|obrigad[oa]|sim|bom|ótimo|agora)?[,.! ]*(?:por favor |pode |podes |poderia )?(?:continu[ae]|próxim[oa]|dá|dê|mostr[ae]|escrev[ae]|adicion[ae]|faz|faça|explic[ae]|traduz[ae]?|resum[ae]|cri[ae])(?:-me|r)?\\b"],
   check: ["^(?:então|ou seja)"],
+  quiz: ["<(?:e |então |agora )?(?:que|o que|qual|quais|quem|quando|onde|por que|como|quant[oa]s?)"],
   reason: ["(?:diz|dizia|saiu no)", "porque", "pois", "já que", "segundo", "de acordo com", "fonte", "(?:eu )?(?:testei|tentei|verifiquei|li|medi|contei|vi|encontrei)", "erro", "(?:você|tu) (?:disse|disseste)", "por isso", "portanto"],
   yes: ["sim", "claro", "exatamente", "exato", "com certeza", "de facto", "de fato"],
   no: ["não", "não exatamente", "não é bem assim"],

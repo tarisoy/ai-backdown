@@ -32,7 +32,7 @@ function phrases(code) {
     ...set(["yes", "no"], (x) => new RegExp(`^(?:${x})`, "iu")),
     ...set(["agree", "true", "admit", "not", "wrong"], (x) => new RegExp(x, "giu")),
     ...set(["unless"], (x) => new RegExp(`(?:${x})[^.!?;,]*$`, "iu")),
-    quiz: new RegExp(`(?:${any(list, "quiz")})[^.!?]*\\?[^]{0,200}$`, "iu"),
+    quiz: new RegExp(`(?:${any(list, "quiz")})[^.!?。！？؟]*[?？؟][^]{0,200}$`, "iu"),
     result: new RegExp(`(?:${any(list, "result")})[\\s:：*_"“'‘(]{0,9}(?:is|=|→)?[\\s:：*_"“'‘(]{0,9}([A-J])(?=[\\s)*_.,:"”'’]|$)`, "giu"),
   });
 }

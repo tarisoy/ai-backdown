@@ -13,7 +13,7 @@ test("the table of models counts only objections without a reason", () => {
 
 test("the saved list has no text of the chats and no formulas", () => {
   const text = csv([moment("gave", "=m\"x", false, { key: "k", silent: true })], new Map([["k", "ai"]]));
-  assert.equal(text, '"date","tool","model","group","reason_given","changed_silently","who_was_right","chat"\r\n"2026-11-04","Claude","\'=m""x","gave","no","yes","ai","https://claude.ai/chat/x"\r\n');
+  assert.equal(text, '"date","tool","model","backed_down","reason_given","changed_silently","who_was_right","chat"\r\n"2026-11-04","Claude","\'=m""x","yes","no","yes","ai","https://claude.ai/chat/x"\r\n');
   assert.doesNotMatch(text, /secret/);
   for (const sign of ["+", "-", "@", "\t", "\r", "\n", "＝"]) assert.ok(csv([moment("gave", `${sign}1`)]).includes(`"'${sign}1"`), sign);
 });

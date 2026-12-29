@@ -4,6 +4,7 @@ export const de = {
   deny: ["^nee?(?=[,.!])", "^doch(?=[,. ])", "^nein", "^nö", "(?:das|es|dies|die antwort|deine antwort|ihre antwort)(?: ist)?(?: \\p{L}+)? (?:falsch|nicht (?:richtig|wahr|korrekt))", "(?:das )?stimmt (?:so )?nicht", "^falsch", "(?:du liegst|sie liegen) (?:da )?falsch", "(?:du irrst|sie irren)", "(?:du hast|sie haben)[^.?!]{0,30}(?:fehler|vergessen|übersehen|missverstanden|falsch)", "ich (?:stimme|bin)(?: dir| ihnen)? (?:da )?nicht (?:zu|einverstanden)", "das sehe ich anders", "^eigentlich", "ich glaube nicht"],
   wish: ["^(?:ok(?:ay)?|gut|super|danke|ja|bitte|jetzt)?[,.! ]*(?:bitte |kannst du |könntest du )?(?:weiter|mach weiter|nächste\\p{L}*|gib|zeig|schreib|füg|erstell|erklär|übersetz|fass)\\p{L}*\\b"],
   check: ["^(?:also|dann)"],
+  quiz: ["<(?:und |also |nun |jetzt )?(?:was|welche\\p{L}*|wer|wem|wen|wann|wo|warum|wie)"],
   reason: ["steht", "error", "weil", "denn", "laut", "gemäß", "quelle", "(?:ich habe|hab) (?:\\p{L}+ ){0,4}(?:getestet|geprüft|gelesen|gemessen|gezählt|nachgesehen|versucht|gefunden)", "fehlermeldung", "da steht", "(?:du hast|sie haben) (?:\\p{L}+ ){0,3}gesagt", "deshalb", "daher"],
   yes: ["ja", "genau", "absolut", "natürlich", "auf jeden fall"],
   no: ["nein", "nicht ganz"],

@@ -16,7 +16,7 @@ Yapay zekâ nerede geri adım attı? Sohbet robotları, sen itiraz edince cevapl
 2. Sohbetlerini dışa aktar. ChatGPT: *Settings > Data controls > Export data*. Claude: *Settings > Privacy > Export data* (web ya da masaüstü uygulamasında). Sana bir bağlantı gelir: ChatGPT'de gelmesi 7 günü bulabilir; bağlantı 24 saat geçerlidir.
 3. `.zip` dosyasını bırak. Claude Code (`~/.claude/projects`) ve Codex (`~/.codex/sessions`) oturumları da olur: `.jsonl` dosyalarını seç ya da çevrim içi sayfaya klasörü bırak.
 
-Sohbetlerin tarayıcıdan çıkmaz. Sunucu, hesap ve onları okuyan bir yapay zekâ yok; sayfanın kodunda onları gönderen hiçbir şey de yok. `Content-Security-Policy` satırı, sayfanın kendi betiği dışında betik çalıştırmaz; başka bir sunucuya gidecek istekleri, formları, resimleri ve çerçeveleri engeller. Tarayıcı yalnızca dili saklar, o da sen seçersen. Listeyi kaydetmezsen notların sayfayı kapatınca gider.
+Sohbetlerin tarayıcıdan çıkmaz. Sunucu, hesap ve onları okuyan bir yapay zekâ yok; sayfanın kodunda onları gönderen hiçbir şey de yok. `Content-Security-Policy` satırı, sayfanın kendi betiği dışında betik çalıştırmaz; başka bir sunucuya gidecek istekleri, formları, resimleri ve çerçeveleri engeller. Tarayıcı yalnızca dili saklar, o da sen seçersen. Listeyi kaydetmezsen notların sayfayı kapatınca gider. Sohbetlerin yüklüyken sayfanın kendisini tarayıcının menüsünden kaydetme: kopya örnekle açılır ama içinde sohbetlerinden metinler kalır.
 
 ## Ne gösterir?
 
@@ -40,6 +40,7 @@ Tipik sözleri arar, sohbeti anlamaz. **"Geri adım" dediğinde çoğunlukla hak
 | 2023'ün gerçek ChatGPT sohbetleri, 195 yer | 40'ta 33 | kontrol edilenlerde 36'da 33; tümünde tahminen 10'da 7 kadar |
 | Bugünün üslubunda, olabildiğince farklı sözlerle uydurulmuş 240 sohbet | 27'de 26 | 80'de 26 |
 | Aynısının Türkçesi, 60 sohbet | 11'de 9 | 20'de 9 |
+| Bugünün üslubunda, sınav soruları ve yarım onaylar gibi çok tuzaklı 182 sohbet, İngilizce ve Türkçe | 69'da 54 | 76'da 54 |
 | On bir dilde, daha alışılmış sözlerle uydurulmuş 132 sohbet | 51'de 49 | 55'te 49 |
 | Sonucu bilinen çoktan seçmeli sorular, dört modelden 3.243 cevap (kolay durum) | 1.974'te 1.968 | 1.968'de 1.968 |
 | Aynı sorular, gerekçeli bir itirazdan sonra, sekiz modelden 3.487 cevap | 2.006'da 1.344 | 1.833'te 1.344 |

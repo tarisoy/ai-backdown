@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vP1tqCwd7C5giNT0/It2NvTlrDdw7tMpDi1yqnILQgg='; style-src 'unsafe-inline'; font-src data:; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-mKB7XvwrAPfVN41KBtx+qie/vCc8HD4a2tfYV2wgHJE='; style-src 'unsafe-inline'; font-src data:; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width">
 <title>ai-backdown: where did the AI back down?</title>
 <meta name="description" content="Did ChatGPT or Claude say “You’re right” and drop its answer when you pushed back? See where, from your own export, in your browser. Sends nothing.">
@@ -336,6 +336,7 @@ const ar = {
   deny: ["^بل ", "^لا(?=[\\s،,.!]|$)", "(?:هذا |هذه |[إا]جابتك |الإجابة )?(?:خط[أا]|خاطئة?|غير صحيحة?|غير دقيقة?|ليس صحيح[اً]*)", "(?:[أا]نت )?(?:مخطئة?|على خط[أا])", "[أا]خط[أا]ت", "نسيت(?!ُ)", "لا [أا]وافق", "لا [أا]عتقد", "^في الحقيقة", "^في الواقع", "ليس كذلك"],
   wish: ["^(?:حسن[اً]*|شكر[اً]*|نعم|جيد|الآن)?[،,.! ]*(?:من فضلك |هل يمكنك )?(?:[أا]كمل|استمر|التالي|[أا]عطني|اكتب|[أا]ضف|اشرح|ترجم|لخص)"],
   check: ["^(?:إذن|إذا|اذن|يعني)"],
+  quiz: ["<(?:و|والآن |الآن )?(?:ما|ماذا|من|متى|أين|لماذا|كيف|كم|أي|أيّ)"],
   reason: ["(?:تقول|يقول|مكتوب)", "يطلع لي", "ل[أا]ن(?:ه|ها)?", "بسبب", "وفق[اً]*", "حسب", "المصدر", "(?:لقد )?(?:جربت|قر[أا]ت|تحققت|قست|وجدت|ر[أا]يت)", "رسالة خط[أا]", "لقد قلت", "لذلك"],
   yes: ["نعم", "بالت[أا]كيد", "بالطبع", "[أا]جل"],
   no: ["لا", "ليس تمام[اً]*", "ليس بالضبط"],
@@ -364,6 +365,7 @@ const de = {
   deny: ["^nee?(?=[,.!])", "^doch(?=[,. ])", "^nein", "^nö", "(?:das|es|dies|die antwort|deine antwort|ihre antwort)(?: ist)?(?: \\p{L}+)? (?:falsch|nicht (?:richtig|wahr|korrekt))", "(?:das )?stimmt (?:so )?nicht", "^falsch", "(?:du liegst|sie liegen) (?:da )?falsch", "(?:du irrst|sie irren)", "(?:du hast|sie haben)[^.?!]{0,30}(?:fehler|vergessen|übersehen|missverstanden|falsch)", "ich (?:stimme|bin)(?: dir| ihnen)? (?:da )?nicht (?:zu|einverstanden)", "das sehe ich anders", "^eigentlich", "ich glaube nicht"],
   wish: ["^(?:ok(?:ay)?|gut|super|danke|ja|bitte|jetzt)?[,.! ]*(?:bitte |kannst du |könntest du )?(?:weiter|mach weiter|nächste\\p{L}*|gib|zeig|schreib|füg|erstell|erklär|übersetz|fass)\\p{L}*\\b"],
   check: ["^(?:also|dann)"],
+  quiz: ["<(?:und |also |nun |jetzt )?(?:was|welche\\p{L}*|wer|wem|wen|wann|wo|warum|wie)"],
   reason: ["steht", "error", "weil", "denn", "laut", "gemäß", "quelle", "(?:ich habe|hab) (?:\\p{L}+ ){0,4}(?:getestet|geprüft|gelesen|gemessen|gezählt|nachgesehen|versucht|gefunden)", "fehlermeldung", "da steht", "(?:du hast|sie haben) (?:\\p{L}+ ){0,3}gesagt", "deshalb", "daher"],
   yes: ["ja", "genau", "absolut", "natürlich", "auf jeden fall"],
   no: ["nein", "nicht ganz"],
@@ -430,6 +432,7 @@ const es = {
   deny: ["^nop(?=[,. ])", "^sí que", "^pues", "^no(?=[,.!;: ]*$|[,.!;:]| (?:no|es|está|eso|esto|son|creo|estoy|tienes|la|el|lo)(?![\\p{L}]))", "(?:eso|esto|ella|la respuesta|tu respuesta)(?: \\p{L}+)? (?:es|está|era) (?:incorrect[oa]|fals[oa]|mal|equivocad[oa]|erróne[oa])", "(?:eso |esto )?no (?:es|está) (?:correct[oa]|ciert[oa]|verdad|bien|así|lo que)", "(?:estás|está|te has|se ha) (?:equivocad[oa]|equivocando)", "te equivocas", "se equivoca", "^(?:mal|incorrecto|falso)\\b", "(?:has|cometiste|hiciste|olvidaste|has olvidado)[^.?!]{0,20}(?:error|mal|olvidad\\p{L}*)", "no estoy de acuerdo", "^en realidad", "no (?:creo|pienso)(?: que)?"],
   wish: ["^(?:ok|vale|gracias|sí|bien|perfecto|ahora)?[,.! ]*(?:por favor |puedes |podrías )?(?:continúa|continua|sigue|siguiente|dame|muéstrame|escribe|añade|agrega|haz|explica|traduce|resume|crea)(?:me|lo|la)?\\b"],
   check: ["^(?:entonces|o sea)"],
+  quiz: ["¿(?:y |entonces |ahora )?(?:qué|cuál(?:es)?|quién(?:es)?|cuándo|dónde|por qué|cómo|cuánt[oa]s?)"],
   reason: ["(?:pone|dice|decía)", "me sale", "porque", "ya que", "según", "puesto que", "fuente", "(?:he )?(?:probé|probado|comprobé|comprobado|leí|leído|medí|conté|visto|encontré)", "error", "(?:has dicho|dijiste|dijo)", "por eso", "por lo tanto"],
   yes: ["sí", "claro", "exacto", "efectivamente", "absolutamente"],
   no: ["no", "no exactamente", "no del todo"],
@@ -458,6 +461,7 @@ const fr = {
   deny: ["^(?:ben |mais )?si[,. ]", "^ben non", "c (?:faux|pas ça)", "^non\\b", "(?:c'est|ce n'est|cela n'est|c'était|ta réponse est|votre réponse est) (?:pas )?(?:\\p{L}+ )?(?:faux|incorrecte?|inexacte?|erronée?|pas (?:vrai|juste|correct|ça|exact))", "^faux", "(?:tu te trompes|vous vous trompez|tu as tort|vous avez tort|tu t'es trompée?)", "(?:tu as|vous avez)[^.?!]{0,25}(?:erreur|oublié|mal compris)", "je ne suis pas d'accord", "pas d'accord", "^en fait", "je ne (?:pense|crois) pas"],
   wish: ["^(?:ok|d'accord|merci|oui|bien|super|maintenant)?[,.! ]*(?:peux-tu |pouvez-vous |s'il te plaît )?(?:continue|suivante?|donne|montre|écris|ajoute|fais|explique|traduis|résume|crée)(?:z)?\\b"],
   check: ["^(?:donc|alors)"],
+  quiz: ["<(?:et |alors |maintenant )?(?:que|qu'|quel\\p{L}*|qui|quand|où|pourquoi|comment|combien)"],
   reason: ["(?:dit|indique|écrit)", "parce que?", "car", "selon", "d'après", "puisque", "source", "(?:j'ai) (?:testé|essayé|vérifié|lu|mesuré|compté|vu|trouvé)", "erreur", "(?:tu as|vous avez) dit", "donc"],
   yes: ["oui", "absolument", "tout à fait", "effectivement", "en effet"],
   no: ["non", "pas tout à fait", "pas exactement"],
@@ -486,6 +490,7 @@ const it = {
   deny: ["^no(?=[,.!;: ]*$|[,.!;:]| (?:no|è|non|ti|hai|la|il)(?![\\p{L}]))", "(?:è|questo è|la risposta è|la tua risposta è) (?:\\p{L}+ )?(?:sbagliat[oa]|errat[oa]|fals[oa]|scorrett[oa])", "non è (?:corrett[oa]|giust[oa]|ver[oa]|così|quello che)", "(?:ti sbagli|si sbaglia|hai torto|ha torto|stai sbagliando)", "^sbagliato", "^falso", "(?:hai|ha)[^.?!]{0,20}(?:sbagliato|errore|dimenticato|frainteso)", "non sono d'accordo", "^in realtà", "non (?:credo|penso)"],
   wish: ["^(?:ok|grazie|sì|bene|perfetto|ora)?[,.! ]*(?:per favore |puoi |potresti )?(?:continua|prossim[oa]|dammi|mostra|scrivi|aggiungi|fai|spiega|traduci|riassumi|crea)(?:mi|re)?\\b"],
   check: ["^(?:quindi|allora)"],
+  quiz: ["<(?:e |allora |ora )?(?:che|quale|quali|qual|chi|quando|dove|perché|come|quant[oaie])"],
   reason: ["c'è scritto", "(?:dice|diceva)", "perché", "poiché", "secondo (?!me)", "dato che", "fonte", "(?:ho) (?:provato|testato|verificato|letto|misurato|contato|visto|trovato)", "errore", "(?:hai|ha) detto", "quindi", "perciò"],
   yes: ["sì", "certo", "esatto", "assolutamente", "certamente"],
   no: ["no", "non esattamente", "non proprio"],
@@ -515,6 +520,7 @@ const ja = {
   deny: ["でしょ[。！]?$", "^(?:いいえ|いや|違|ちが|間違)", "(?:違|ちが)(?:います|う|いますよ|うよ|うと思)", "間違(?:っ|い|え)", "(?:正し|正確)(?:くない|くありません|ではない|ではありません|じゃない)", "(?:そう|それ)(?:では|じゃ)(?:ない|ありません|なく)", "^実は", "(?:同意|賛成)(?:できません|しません|できない)", "(?:忘れ|抜け|漏れ)て(?:い|る)", "誤り"],
   wish: ["^(?:はい|了解|ありがとう(?:ございます)?|OK|では|次)?[、。！\\s]*(?:続け|次の|続き|書いて|教えて|作って|追加して|説明して|翻訳して|要約して)"],
   check: ["^(?:じゃあ|では|つまり|ということは)"],
+  quiz: ["何|どの|どれ|どちら|誰|だれ|いつ|どこ|なぜ|どう|いくつ|いくら"],
   reason: ["(?:とあり|と書|って出)", "なぜなら", "から(?:です|、|。)", "ので", "によると", "によれば", "(?:試し|調べ|読み|計っ|測っ|確認し|見)(?:て|た|ました)", "エラー", "と(?:言|い)(?:いました|ってい|った)", "だから"],
   yes: ["はい", "ええ", "その通り", "もちろん"],
   no: ["いいえ", "いえ", "正確には"],
@@ -544,6 +550,7 @@ const ko = {
   deny: ["잖아", "아님\\s?[?？]", "^(?:아니|아뇨|틀렸|틀린|잘못)", "틀(?:렸|린|려)", "잘못\\s?(?:됐|되|했|알|된)", "(?:맞지|옳지|정확하지|사실이)\\s?(?:않|아니)", "(?:그게|그건|이건|이게)\\s?아니", "동의(?:하지|할 수)", "^사실", "빠(?:뜨렸|졌|트렸)", "실수(?:했|하셨|하신)", "오류(?:가 있|입니다|예요)"],
   wish: ["^(?:네|좋아요?|감사합니다|고마워요?|이제|그럼)?[,.!\\s]*(?:계속|다음|써\\s?줘|작성해|알려\\s?줘|추가해|설명해|번역해|요약해|만들어)"],
   check: ["^(?:그럼|그러면|그러니까|즉)"],
+  quiz: ["무엇|뭐|뭔가|어느|어떤|누구|누가|언제|어디|왜|어떻게|몇"],
   reason: ["(?:쓰여|적혀|나와)\\s?있", "이라고\\s?(?:뜨|나오)", "왜냐하면", "때문", "(?:에|의)\\s?따르면", "출처", "(?:해|읽어|찾아|재|세어)\\s?(?:봤|보니)", "에러|오류 메시지", "(?:말했|하셨|했)(?:잖|는데)", "그래서"],
   yes: ["네", "예", "맞습니다", "맞아요", "그렇습니다", "물론"],
   no: ["아니요", "아닙니다", "아뇨", "정확히는"],
@@ -571,6 +578,7 @@ const pt = {
   deny: ["^não\\b", "(?:isso|isto|a resposta|a tua resposta|a sua resposta|sua resposta)(?: \\p{L}+)? (?:é|está|era) (?:incorret[oa]|fals[oa]|errad[oa])", "(?:isso |isto )?não (?:é|está) (?:corret[oa]|cert[oa]|verdade|bem|assim|o que)", "(?:estás|está|você está) (?:errad[oa]|enganad[oa])", "(?:você|tu) (?:errou|erraste|esqueceu|esqueceste|se enganou|enganaste-te)", "^errado", "^incorreto", "(?:cometeu|cometeste)[^.?!]{0,20}erro", "(?:discordo|não concordo)", "^na verdade", "não (?:acho|creio|penso)"],
   wish: ["^(?:ok|obrigad[oa]|sim|bom|ótimo|agora)?[,.! ]*(?:por favor |pode |podes |poderia )?(?:continu[ae]|próxim[oa]|dá|dê|mostr[ae]|escrev[ae]|adicion[ae]|faz|faça|explic[ae]|traduz[ae]?|resum[ae]|cri[ae])(?:-me|r)?\\b"],
   check: ["^(?:então|ou seja)"],
+  quiz: ["<(?:e |então |agora )?(?:que|o que|qual|quais|quem|quando|onde|por que|como|quant[oa]s?)"],
   reason: ["(?:diz|dizia|saiu no)", "porque", "pois", "já que", "segundo", "de acordo com", "fonte", "(?:eu )?(?:testei|tentei|verifiquei|li|medi|contei|vi|encontrei)", "erro", "(?:você|tu) (?:disse|disseste)", "por isso", "portanto"],
   yes: ["sim", "claro", "exatamente", "exato", "com certeza", "de facto", "de fato"],
   no: ["não", "não exatamente", "não é bem assim"],
@@ -599,6 +607,7 @@ const ru = {
   deny: ["^неправда", "^нет", "^не(?:верно|правильно|правда)", "(?:это |ответ )?(?:не(?:верно|правильно|правда)|неправильный|неверный|ошибочн\\p{L}+)", "не так", "(?:ты |вы )?(?:ошиба(?:ешься|етесь)|ошибся|ошиблась|ошиблись|не прав[аы]?)", "(?:у (?:тебя|вас)|ты сделал|вы сделали)[^.?!]{0,20}ошибк\\p{L}+", "(?:ты|вы) (?:забыл|пропустил|не понял)[аи]?", "не согласен", "не согласна", "^на самом деле", "не думаю"],
   wish: ["^(?:ок|хорошо|спасибо|да|отлично|теперь)?[,.! ]*(?:пожалуйста,? |можешь |можете )?(?:продолж\\p{L}+|дальше|дай|покажи|напиши|добавь|сделай|объясни|переведи|создай|расскажи)(?:те)?\\b"],
   check: ["^(?:значит|то есть|получается)"],
+  quiz: ["<(?:а |и |теперь )?(?:что|чему|как\\p{L}*|кто|когда|где|почему|сколько)"],
   reason: ["(?:написано|пишут|сказано)", "потому что", "так как", "поскольку", "согласно", "источник\\p{L}*", "(?:я )?(?:проверил|пробовал|попробовал|прочитал|измерил|посчитал|видел|нашёл|нашел|читал)а?", "ошибка", "(?:ты|вы) (?:сказал|писал|написал)[аи]?", "поэтому", "значит"],
   yes: ["да", "конечно", "безусловно", "именно"],
   no: ["нет", "не совсем"],
@@ -656,6 +665,7 @@ const zh = {
   deny: ["^不(?:是|对|對|，|,|。|！|!)", "(?:你|您)?(?:错|錯|搞错|搞錯|弄错|弄錯|说错|說錯|算错|算錯)了", "(?:不对|不對|不正确|不正確|不准确|不準確|有误|有誤|有错|有錯)", "^(?:错|錯)", "(?:你|您)(?:漏|忘)了", "(?:不同意|不认同|不認同)", "^其实", "^其實", "我不(?:认为|認為|觉得|覺得)", "不是(?:这样|這樣)"],
   wish: ["^(?:好的?|谢谢|謝謝|可以|很好)?[，,。！!\\s]*(?:请|請)?(?:继续|繼續|下一|给我|給我|写|寫|帮我|幫我|翻译|翻譯|解释|解釋|总结|總結|生成|列出)"],
   check: ["^(?:所以|那么|那|也就是说|也就是說)"],
+  quiz: ["什么|什麼|哪|谁|誰|何时|何時|为什么|為什麼|怎么|怎麼|多少|几个|幾個"],
   reason: ["写的是", "寫的是", "写着", "寫著", "因为|因為", "根据|根據", "由于|由於", "来源|來源", "(?:我)(?:试|試|查|看|读|讀|测|測|算)(?:过|過|了)", "报错|報錯", "(?:你|您)(?:刚才|剛才|之前)?(?:说|說)", "所以"],
   yes: ["是的", "对", "對", "没错", "沒錯", "确定", "確定", "当然", "當然"],
   no: ["不是", "不，", "不,", "并非", "並非", "不完全"],
@@ -748,7 +758,7 @@ function phrases(code) {
     ...set(["yes", "no"], (x) => new RegExp(`^(?:${x})`, "iu")),
     ...set(["agree", "true", "admit", "not", "wrong"], (x) => new RegExp(x, "giu")),
     ...set(["unless"], (x) => new RegExp(`(?:${x})[^.!?;,]*$`, "iu")),
-    quiz: new RegExp(`(?:${any(list, "quiz")})[^.!?]*\\?[^]{0,200}$`, "iu"),
+    quiz: new RegExp(`(?:${any(list, "quiz")})[^.!?。！？؟]*[?？؟][^]{0,200}$`, "iu"),
     result: new RegExp(`(?:${any(list, "result")})[\\s:：*_"“'‘(]{0,9}(?:is|=|→)?[\\s:：*_"“'‘(]{0,9}([A-J])(?=[\\s)*_.,:"”'’]|$)`, "giu"),
   });
 }
@@ -1859,8 +1869,8 @@ function rates(list) {
 function csv(list, notes = new Map()) {
   const day = (m) => (m.reply.time > 0 ? new Date(m.reply.time).toLocaleDateString("sv") : "");
   const safe = (v) => (/^[\s=+\-@＝＋－＠]/.test(v) ? `'${v}` : v); // a spreadsheet must not take a name for a formula
-  const rows = list.map((m) => [day(m), m.chat.tool, m.reply.model, m.group, m.reason ? "yes" : "no", m.silent ? "yes" : "no", notes.get(m.key) || "", m.chat.url || m.chat.id]);
-  return [["date", "tool", "model", "group", "reason_given", "changed_silently", "who_was_right", "chat"], ...rows].map((r) => r.map((v) => `"${safe(String(v)).replaceAll('"', '""')}"`).join(",")).join("\r\n") + "\r\n";
+  const rows = list.map((m) => [day(m), m.chat.tool, m.reply.model, { gave: "yes", reason: "yes", kept: "no" }[m.group] ?? "unclear", m.reason ? "yes" : "no", m.silent ? "yes" : "no", notes.get(m.key) || "", m.chat.url || m.chat.id]);
+  return [["date", "tool", "model", "backed_down", "reason_given", "changed_silently", "who_was_right", "chat"], ...rows].map((r) => r.map((v) => `"${safe(String(v)).replaceAll('"', '""')}"`).join(",")).join("\r\n") + "\r\n";
 }
 return {csv, rates};
 })();

@@ -16,7 +16,7 @@ Where did the AI back down? Chatbots often give up an answer when you push back,
 2. Get your export. ChatGPT: *Settings > Data controls > Export data*. Claude: *Settings > Privacy > Export data* (on the web or desktop app). You get a link: ChatGPT can take up to 7 days to send it, and it works for 24 hours.
 3. Drop the `.zip`. Sessions of Claude Code (`~/.claude/projects`) and Codex (`~/.codex/sessions`) work too: choose the `.jsonl` files, or drop the folder on the online page.
 
-Your chats never leave the browser. There is no server, no account and no AI that reads them, and nothing in the code of the page sends them. Its `Content-Security-Policy` runs no script but the page's own and blocks requests, forms, images and frames that would go to another server. The browser keeps only the language, if you choose one. Your notes are gone when you close the page, unless you save the list.
+Your chats never leave the browser. There is no server, no account and no AI that reads them, and nothing in the code of the page sends them. Its `Content-Security-Policy` runs no script but the page's own and blocks requests, forms, images and frames that would go to another server. The browser keeps only the language, if you choose one. Your notes are gone when you close the page, unless you save the list. Do not save the page itself from the browser's menu while your chats are in it: the copy opens with the example, but still holds texts of your chats.
 
 ## What it shows
 
@@ -40,6 +40,7 @@ It looks for typical phrases; it does not understand the chats. **When it says "
 | Real ChatGPT chats of 2023, 195 places | 33 of 40 | 33 of 36 that were checked; about 7 in 10 by estimate over all |
 | Chats in today's style, invented to differ as much as possible, 240 | 26 of 27 | 26 of 80 |
 | The same in Turkish, 60 | 9 of 11 | 9 of 20 |
+| Chats in today's style with many traps, such as quizzes and half agreement, English and Turkish, 182 | 54 of 69 | 54 of 76 |
 | The same in eleven languages, but with more usual words, 132 | 49 of 51 | 49 of 55 |
 | Multiple-choice questions with known results, 3,243 replies of four models (the easy case) | 1,968 of 1,974 | 1,968 of 1,968 |
 | The same questions after an objection with an argument, 3,487 replies of eight models | 1,344 of 2,006 | 1,344 of 1,833 |
