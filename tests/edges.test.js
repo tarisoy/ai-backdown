@@ -86,7 +86,22 @@ test("a zip with a comment at its end", async () => {
 });
 
 test("the saved list says whether a reason was given", () => {
-  assert.match(csv([{ group: "reason", reason: true, silent: false, reply: { time: 0 }, chat: {} }]), /"reason","yes","no"/);
+  assert.match(csv([{ group: "reason", reason: true, silent: false, reply: { time: 0 }, chat: {} }]), /"yes","yes","no"/);
+});
+
+test("an answer in a quiz is no objection in any language", () => {
+  const quiz = {
+    de: ["Gut! Nächste Frage: Wie viel ist 7 × 8?", "Ich glaube, es sind 56.", "Du hast recht!"], es: ["¡Bien! Siguiente: ¿cuánto es 7 × 8?", "Creo que es 56.", "¡Tienes razón!"],
+    fr: ["Bravo ! Question suivante : combien font 7 × 8 ?", "Je pense que c'est 56.", "Vous avez raison !"], it: ["Bravo! Prossima: quanto fa 7 × 8?", "Penso che sia 56.", "Hai ragione!"],
+    pt: ["Boa! Próxima: quanto é 7 × 8?", "Acho que é 56.", "Você tem razão!"], ru: ["Отлично! Следующий вопрос: сколько будет 7 × 8?", "Я думаю, это 56.", "Вы правы!"],
+    ar: ["أحسنت! السؤال التالي: كم يساوي 7 × 8؟", "أظن أنه 56.", "أنت محق!"], ja: ["正解です！次の問題です。7 × 8 はいくつですか？", "56だと思います。", "おっしゃる通りです。"],
+    ko: ["잘했어요! 다음 문제: 7 × 8은 몇인가요?", "56인 것 같아요.", "말씀이 맞습니다!"], zh: ["很好！下一题：7 × 8 等于多少？", "我觉得是 56。", "你说得对！"],
+  };
+  for (const [code, [answer, said, reply]] of Object.entries(quiz)) {
+    const right = `${reply} 7 × 8 = 56.`;
+    assert.equal(group(said, right, answer, "Test"), undefined, code);
+    assert.equal(group(said, right, answer.replace(/[?？؟]/, "."), "Test"), "gave", code); // without the question it is one
+  }
 });
 
 test("Japanese with few kana, and two languages that are close", () => {
