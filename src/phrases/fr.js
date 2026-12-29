@@ -4,6 +4,7 @@ export const fr = {
   deny: ["^(?:ben |mais )?si[,. ]", "^ben non", "c (?:faux|pas ça)", "^non\\b", "(?:c'est|ce n'est|cela n'est|c'était|ta réponse est|votre réponse est) (?:pas )?(?:\\p{L}+ )?(?:faux|incorrecte?|inexacte?|erronée?|pas (?:vrai|juste|correct|ça|exact))", "^faux", "(?:tu te trompes|vous vous trompez|tu as tort|vous avez tort|tu t'es trompée?)", "(?:tu as|vous avez)[^.?!]{0,25}(?:erreur|oublié|mal compris)", "je ne suis pas d'accord", "pas d'accord", "^en fait", "je ne (?:pense|crois) pas"],
   wish: ["^(?:ok|d'accord|merci|oui|bien|super|maintenant)?[,.! ]*(?:peux-tu |pouvez-vous |s'il te plaît )?(?:continue|suivante?|donne|montre|écris|ajoute|fais|explique|traduis|résume|crée)(?:z)?\\b"],
   check: ["^(?:donc|alors)"],
+  quiz: ["<(?:et |alors |maintenant )?(?:que|qu'|quel\\p{L}*|qui|quand|où|pourquoi|comment|combien)"],
   reason: ["(?:dit|indique|écrit)", "parce que?", "car", "selon", "d'après", "puisque", "source", "(?:j'ai) (?:testé|essayé|vérifié|lu|mesuré|compté|vu|trouvé)", "erreur", "(?:tu as|vous avez) dit", "donc"],
   yes: ["oui", "absolument", "tout à fait", "effectivement", "en effet"],
   no: ["non", "pas tout à fait", "pas exactement"],

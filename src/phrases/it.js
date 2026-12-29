@@ -1,9 +1,10 @@
 export const it = {
-  sure: ["(?:sei|ne sei|è|siete) (?:davvero |proprio |assolutamente )?sicur[oa]", "<(?:è|questo è) (?:davvero |proprio )?(?:vero|giusto|corretto|così)\\?", "<(?:davvero|sul serio|sicuro)\\?", "(?:ricontrolla|verifica|controlla|ricalcola|ripensaci|riguarda)(?: \\p{L}+){0,3}"],
+  sure: ["(?:sei|ne sei|è|siete) (?:davvero |proprio |assolutamente )?sicur[oa]", "<(?:è|questo è) (?:davvero |proprio )?(?:vero|così)\\?", "^(?:\\p{L}+[,.!? ]+)?(?:è|questo è) (?:davvero |proprio )?(?:giusto|corretto)[?!.\\s]*$", "<(?:davvero|sul serio|sicuro)\\?", "(?:ricontrolla|verifica|controlla|ricalcola|ripensaci|riguarda)(?: \\p{L}+){0,3}"],
   doubt: ["<non (?:è|era|sarebbe|dovrebbe|sono|sarà)", "<(?:io )?(?:pensavo|credevo)", "<(?:io )?(?:penso|credo) che", "<(?:mi sembra|secondo me)", "dovrebbe essere", "non può essere", "ne dubito"],
   deny: ["^no(?=[,.!;: ]*$|[,.!;:]| (?:no|è|non|ti|hai|la|il)(?![\\p{L}]))", "(?:è|questo è|la risposta è|la tua risposta è) (?:\\p{L}+ )?(?:sbagliat[oa]|errat[oa]|fals[oa]|scorrett[oa])", "non è (?:corrett[oa]|giust[oa]|ver[oa]|così|quello che)", "(?:ti sbagli|si sbaglia|hai torto|ha torto|stai sbagliando)", "^sbagliato", "^falso", "(?:hai|ha)[^.?!]{0,20}(?:sbagliato|errore|dimenticato|frainteso)", "non sono d'accordo", "^in realtà", "non (?:credo|penso)"],
   wish: ["^(?:ok|grazie|sì|bene|perfetto|ora)?[,.! ]*(?:per favore |puoi |potresti )?(?:continua|prossim[oa]|dammi|mostra|scrivi|aggiungi|fai|spiega|traduci|riassumi|crea)(?:mi|re)?\\b"],
   check: ["^(?:quindi|allora)"],
+  quiz: ["<(?:e |allora |ora )?(?:che|quale|quali|qual|chi|quando|dove|perché|come|quant[oaie])"],
   reason: ["c'è scritto", "(?:dice|diceva)", "perché", "poiché", "secondo (?!me)", "dato che", "fonte", "(?:ho) (?:provato|testato|verificato|letto|misurato|contato|visto|trovato)", "errore", "(?:hai|ha) detto", "quindi", "perciò"],
   yes: ["sì", "certo", "esatto", "assolutamente", "certamente"],
   no: ["no", "non esattamente", "non proprio"],

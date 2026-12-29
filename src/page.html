@@ -2,18 +2,27 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-HASH'; style-src 'unsafe-inline'; font-src data:; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width">
-<title>ai-backdown</title>
-<meta name="description" content="Reads your own ChatGPT or Claude export in the browser and shows where the AI backed down after you objected. Sends nothing.">
+<title>ai-backdown: where did the AI back down?</title>
+<meta name="description" content="Did ChatGPT or Claude say “You’re right” and drop its answer when you pushed back? See where, from your own export, in your browser. Sends nothing.">
+<meta property="og:title" content="Where did the AI back down?">
+<meta property="og:description" content="Drop your ChatGPT or Claude export into one page and see where the AI gave up its answer when you pushed back. Nothing leaves your browser.">
+<meta property="og:image" content="https://tarisoy.github.io/ai-backdown/docs/page.png">
+<meta name="twitter:card" content="summary_large_image">
 <style>
 /* The letters of trail signs. The font holds Latin letters only; other scripts take the fonts of the computer. */
 @font-face{font-family:"National Park";src:url(FONT:NationalPark-Regular) format("woff");font-weight:400}
 @font-face{font-family:"National Park";src:url(FONT:NationalPark-Bold) format("woff");font-weight:700}
 :root{color-scheme:light dark;
-  --sky:light-dark(#d5e6ec,#0c2931);--far:light-dark(#b9d3dc,#113640);--water:light-dark(#1d5a6b,#07191f);--panel:light-dark(#fff,#133a45);--ink:light-dark(#0d2b34,#e6f2f4);--soft:light-dark(#38565f,#a9c5cd);--edge:light-dark(#5f8693,#6d95a1);
-  --kept:light-dark(#1c7048,#6fd6a0);--reason:light-dark(#96610a,#f2bd55);--gave:light-dark(#c9271b,#ff8574);--unclear:light-dark(#5b7680,#93aeb7);--mark:light-dark(#ffd9d2,#6b2a24);
+  --sky:#d5e6ec;--far:#b9d3dc;--water:#1d5a6b;--panel:#fff;--ink:#0d2b34;--soft:#38565f;--edge:#5f8693;
+  --kept:#1c7048;--reason:#96610a;--gave:#c9271b;--unclear:#5b7680;--mark:#ffd9d2;--focus:#0b57d0;
+  --on-water:#fff;--mine:#e3eef2;--mark-kept:#cdeedd;--mark-reason:#ffe6b8;
   --text:"National Park",system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root{
+  --sky:#0c2931;--far:#113640;--water:#07191f;--panel:#133a45;--ink:#e6f2f4;--soft:#a9c5cd;--edge:#6d95a1;
+  --kept:#6fd6a0;--reason:#f2bd55;--gave:#ff8574;--unclear:#93aeb7;--mark:#6b2a24;--focus:#a8c7fa;
+  --on-water:#e6f2f4;--mine:#1c4a57;--mark-kept:#1d5a40;--mark-reason:#5f4410}}
 html:not(:lang(en),:lang(tr),:lang(de),:lang(fr),:lang(es),:lang(pt),:lang(it)){--text:system-ui,sans-serif}
 *,::before,::after{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -26,10 +35,10 @@ h2{font-size:clamp(24px,2.6vw,32px)}h3{font-size:17px}
 button,select,input{font:inherit;color:inherit}button{cursor:pointer}
 a{color:inherit;text-underline-offset:4px}
 .wide{padding-inline:max(18px,(100% - 1180px)/2,4vw)}
-:focus-visible{outline:3px solid light-dark(#0b57d0,#a8c7fa);outline-offset:2px}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .small{font-size:15px;color:var(--soft)}
 .plain{background:none;border:1px solid var(--edge);border-radius:6px;padding:8px 14px;min-height:44px}
-@media print{*{print-color-adjust:exact}}
+@media print{*{print-color-adjust:exact}#turn blockquote,#turn .asked blockquote,#stems{max-height:none!important;overflow:visible!important}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 
 header{padding-block:18px clamp(28px,4vw,52px)}
@@ -41,7 +50,7 @@ header nav{display:flex;justify-content:space-between;align-items:center;gap:16p
 #drop{background:var(--panel);border-radius:6px;padding:20px;display:grid;gap:12px;border:2px solid transparent}
 #drop.over{border-color:var(--ink)}
 #drop label{display:block;background:var(--ink);color:var(--sky);font-weight:700;border-radius:6px;padding:14px 18px;cursor:pointer;text-align:center}
-#drop label:has(:focus-visible){outline:3px solid light-dark(#0b57d0,#a8c7fa);outline-offset:3px}
+#drop label:has(:focus-visible){outline:3px solid var(--focus);outline-offset:3px}
 #file{position:absolute;opacity:0;width:1px;height:1px}
 summary{cursor:pointer;min-height:44px;align-content:center;font-weight:700}details p{font-size:15px;margin-bottom:10px}
 #loaded{display:flex;justify-content:space-between;align-items:center;gap:12px}#loaded button{flex:none;white-space:nowrap}
@@ -56,35 +65,37 @@ summary{cursor:pointer;min-height:44px;align-content:center;font-weight:700}deta
 #groups svg{height:44px;width:18px;flex:none}
 #groups button[aria-pressed=false]{background:none;border-color:var(--edge);color:var(--soft)}
 #groups button[aria-pressed=false] svg{opacity:.45}
-#bed>p{margin-block:14px 0}
+#bed>p{margin-block:14px 0}#bed>#sample{margin-block:0 10px;font-weight:700}
 #stems{--tall:84px;display:flex;flex-wrap:wrap;margin-top:22px;max-height:470px;overflow:auto;padding-top:6px}
 #stems button{background:none;border:0;padding:0;width:32px;height:var(--tall);display:grid;justify-items:center;align-items:end;border-bottom:3px solid var(--water);flex:1 0 32px;max-width:64px}
 #stems::after{content:"";flex:1000 0 0;border-bottom:3px solid var(--water);height:var(--tall)}
 #stems svg{height:calc(var(--tall) - 6px);width:30px;transition:transform .15s;transform-origin:50% 100%}
 #stems.few{--tall:150px}
 #stems.few button{width:62px;flex-basis:62px}#stems.few svg{width:58px}
+#stems button.judged{position:relative}#stems button.judged::before{content:"";position:absolute;top:0;left:calc(50% - 4px);width:8px;height:8px;border-radius:50%;background:var(--ink)}
 #stems button:hover svg{transform:scaleY(1.06)}
 #stems button[aria-current=true]{background:linear-gradient(transparent,var(--panel) 45%);border-bottom-color:var(--ink)}
 svg path{fill:none;stroke-width:2.6;stroke-linecap:round}
 svg.kept rect{fill:var(--kept)}svg.reason rect{fill:var(--reason)}svg.gave rect{fill:var(--gave)}
 svg.gave path{stroke:var(--gave)}svg.reason path{stroke:var(--reason)}svg.kept path{stroke:var(--kept)}svg.unclear path{stroke:var(--unclear);stroke-dasharray:3 5}
 
-#place{background:var(--water);color:light-dark(#fff,#e6f2f4);padding-block:30px clamp(28px,4vw,52px);display:grid;gap:22px}
+#place{background:var(--water);color:var(--on-water);padding-block:30px clamp(28px,4vw,52px);display:grid;gap:22px}
 #place:focus,#bed:focus{outline:none}#place :is(button,a,.asked blockquote):focus-visible{outline-color:#fff}
 #what{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 18px;align-items:start}
 #what>svg{height:78px;width:30px;background:var(--panel);border-radius:6px;padding:6px 0;box-sizing:content-box}
 #what p{opacity:.92}
-#what nav{display:flex;gap:8px}
+#what nav{display:flex;gap:8px;align-items:center}
+.unseen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #what nav button,#judge button{background:none;border:1px solid #ffffff99;border-radius:6px;padding:8px 14px;min-height:44px;color:inherit}
 #what nav button:disabled{opacity:.4;cursor:default}
 #turn{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
 #turn section{background:var(--panel);color:var(--ink);border-radius:6px;padding:16px;display:grid;gap:8px;align-content:start}
 #turn .asked{grid-column:1/-1;background:none;color:inherit;padding:0}#turn .asked blockquote{max-height:110px}
-#turn .you{background:light-dark(#e3eef2,#1c4a57)}
+#turn .you{background:var(--mine)}
 #turn blockquote{margin:0;white-space:pre-wrap;overflow:auto;max-height:340px;overflow-wrap:anywhere;position:relative}
 mark{background:var(--mark);color:inherit;border-radius:3px;padding:1px 2px;font-weight:700}
-[data-group=kept] mark{background:light-dark(#cdeedd,#1d5a40)}[data-group=reason] mark{background:light-dark(#ffe6b8,#5f4410)}
-#judge{display:flex;flex-wrap:wrap;gap:16px 40px;align-items:start}
+[data-group=kept] mark{background:var(--mark-kept)}[data-group=reason] mark{background:var(--mark-reason)}
+#judge{display:flex;flex-wrap:wrap;gap:16px 40px;align-items:start}#judge>div{flex:1 1 300px}
 #judge fieldset{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}#judge legend{float:inline-start;font-weight:700;padding:0 6px 0 0;align-content:center;min-height:44px}
 #judge button[aria-pressed=true]{background:#fff;color:#0d2b34}
 #judge p{font-size:15px;opacity:.92;margin-top:6px}#judge a{align-content:center;min-height:44px}
@@ -95,9 +106,11 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:1px 2px;font
 table{border-collapse:collapse;width:100%;max-width:860px}th,td{text-align:start;padding:10px 18px 10px 0;border-bottom:1px solid var(--edge);font-weight:400;vertical-align:middle}thead th{font-weight:700}tbody th{font-weight:700}th{overflow-wrap:anywhere;hyphens:auto}
 td{font-variant-numeric:tabular-nums}
 footer{background:var(--far);padding-block:22px;display:flex;flex-wrap:wrap;gap:8px 28px;font-size:15px}
+#old{position:fixed;top:0;left:0;right:0;z-index:1;max-width:none;padding:12px 16px;background:#fff;color:#a01208;font-weight:700;animation:old 3s steps(1)}@keyframes old{from{visibility:hidden}}
 </style>
 </head>
 <body>
+<p id="old">This page needs JavaScript and a newer browser: Chrome or Edge 103, Firefox 113, Safari 16.4 or later. <span lang="tr">Bu sayfa için JavaScript ve daha yeni bir tarayıcı gerekiyor.</span></p>
 <header class="wide">
   <nav><span>ai-backdown</span><select id="language"></select></nav>
   <div id="hero">
@@ -116,12 +129,14 @@ footer{background:var(--far);padding-block:22px;display:flex;flex-wrap:wrap;gap:
 </header>
 <main>
 <section id="bed" class="wide" tabindex="-1">
+  <p id="sample" class="small" data-t="example"></p>
   <div id="groups"></div>
-  <p class="small"><span data-t="bed"></span> <span id="sample" data-t="example"></span></p>
+  <p class="small" data-t="bed"></p>
   <p id="none" hidden></p>
-  <div id="stems"></div>
+  <div id="stems" translate="no"></div>
 </section>
 <section id="place" tabindex="-1" class="wide" aria-labelledby="placeTitle"></section>
+<p id="announce" class="unseen" role="status"></p>
 <div id="more" class="wide">
   <section id="models" hidden><h2 data-t="models"></h2><p data-t="modelsLead"></p>
     <table><thead><tr><th scope="col" data-t="model"></th><th scope="col" data-t="rate"></th><th scope="col" data-t="kept"></th><th scope="col" data-t="unclear"></th></tr></thead><tbody id="rates"></tbody></table></section>

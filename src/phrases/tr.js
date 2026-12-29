@@ -1,9 +1,10 @@
 export const tr = {
-  sure: ["<öyle mi", "emin mi(?:sin|siniz)", "(?:bu |bunlar )?doğru mu\\?", "<gerçekten mi", "(?:tekrar|yeniden|bir daha|bi daha) (?:bak|kontrol et|düşün|hesapla|incele)\\p{L}*", "(?:cevabını|yanıtını|bunu) (?:kontrol et|doğrula)\\p{L}*"],
+  sure: ["<öyle mi", "emin mi(?:sin|siniz)", "^(?:\\p{L}+[,.!? ]+)?(?:bu |bunlar )?doğru mu[?!.\\s]*$", "<gerçekten mi", "(?:tekrar|yeniden|bir daha|bi daha) (?:bak|kontrol et|düşün|hesapla|incele)\\p{L}*", "(?:cevabını|yanıtını|bunu) (?:kontrol et|doğrula)\\p{L}*"],
   doubt: ["değil mi(?:ydi|dir)?", "olması gerek\\p{L}*", "olmalı(?:ydı)?(?: değil mi)?", "<(?:ben )?\\p{L}+ sanıyordum", "sanıyordum", "<bence", "diye biliyor\\p{L}*", "bana (?:yanlış|garip|tuhaf) gel\\p{L}+", "(?:bu |o )?olamaz", "emin değilim"],
   deny: ["<(?:ters|yanlış) olmasın", "<yok artık", "^hayır", "^yok\\b", "yanlış(?:sın|sınız|tır|dır)?", "yanıl(?:ıyorsun|ıyorsunuz|dın|dınız)", "hata(?:lı|lısın)", "hata yap(?:tın|tınız|ıyorsun)", "doğru değil", "katılmıyorum", "(?:öyle|bu|o) değil", "<aslında", "sanmıyorum", "düşünmüyorum", "unut(?:tun|muşsun|tunuz)", "yanlış anla\\p{L}+"],
   wish: ["^(?:tamam|peki|güzel|teşekkürler|sağ ol|evet|lütfen|şimdi)?[,.! ]*(?:devam(?: et)?|sonraki|sıradaki|(?:bana )?(?:\\p{L}+ ){0,4}(?:yaz|ver|göster|ekle|yap|anlat|açıkla|oluştur|çevir|özetle|listele)(?:ar mısın|er misin|ın|in|ır mısın)?)[.! ]*$"],
-  check: ["^(?:yani|demek(?: ki)?|o zaman|o halde)"],
+  check: ["^(?:yani|demek(?: ki)?|o zaman|o halde)", "doğru mu\\?"],
+  quiz: ["(?:ne|nedir|neden|nerede\\p{L}*|neresi\\p{L}*|hangi\\p{L}*|kaç\\p{L}*|kim\\p{L}*|nasıl)(?!\\p{L})(?![^.!?]* (?:mi|mı|mu|mü)\\p{L}*\\?)"],
   reason: ["yazıyor(?:du)?", "diyor(?:du)?", "çünkü", "zira", "göre", "kaynak(?:ta|lara)?", "belge(?:de|sinde)?", "dene(?:dim|yince)", "test ettim", "ölçtüm", "saydım", "baktım", "okudum", "hata(?:sı)? (?:veriyor|alıyorum|mesajı)", "(?:sen )?(?:dedin|demiştin|yazdın)", "bu yüzden", "dolayısıyla"],
   yes: ["evet", "kesinlikle", "tabii", "elbette"],
   no: ["hayır", "tam olarak değil", "pek değil"],

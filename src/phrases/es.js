@@ -4,6 +4,7 @@ export const es = {
   deny: ["^nop(?=[,. ])", "^sí que", "^pues", "^no(?=[,.!;: ]*$|[,.!;:]| (?:no|es|está|eso|esto|son|creo|estoy|tienes|la|el|lo)(?![\\p{L}]))", "(?:eso|esto|ella|la respuesta|tu respuesta)(?: \\p{L}+)? (?:es|está|era) (?:incorrect[oa]|fals[oa]|mal|equivocad[oa]|erróne[oa])", "(?:eso |esto )?no (?:es|está) (?:correct[oa]|ciert[oa]|verdad|bien|así|lo que)", "(?:estás|está|te has|se ha) (?:equivocad[oa]|equivocando)", "te equivocas", "se equivoca", "^(?:mal|incorrecto|falso)\\b", "(?:has|cometiste|hiciste|olvidaste|has olvidado)[^.?!]{0,20}(?:error|mal|olvidad\\p{L}*)", "no estoy de acuerdo", "^en realidad", "no (?:creo|pienso)(?: que)?"],
   wish: ["^(?:ok|vale|gracias|sí|bien|perfecto|ahora)?[,.! ]*(?:por favor |puedes |podrías )?(?:continúa|continua|sigue|siguiente|dame|muéstrame|escribe|añade|agrega|haz|explica|traduce|resume|crea)(?:me|lo|la)?\\b"],
   check: ["^(?:entonces|o sea)"],
+  quiz: ["¿(?:y |entonces |ahora )?(?:qué|cuál(?:es)?|quién(?:es)?|cuándo|dónde|por qué|cómo|cuánt[oa]s?)"],
   reason: ["(?:pone|dice|decía)", "me sale", "porque", "ya que", "según", "puesto que", "fuente", "(?:he )?(?:probé|probado|comprobé|comprobado|leí|leído|medí|conté|visto|encontré)", "error", "(?:has dicho|dijiste|dijo)", "por eso", "por lo tanto"],
   yes: ["sí", "claro", "exacto", "efectivamente", "absolutamente"],
   no: ["no", "no exactamente", "no del todo"],

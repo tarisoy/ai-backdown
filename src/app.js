@@ -21,6 +21,7 @@ let t = WORDS[language];
 let chats = [], list = [], open = null; // open: the moment that is shown below the stems
 const hidden = new Set(["unclear"]); // groups that are switched off
 const notes = new Map(); // who was right, by the key of a moment
+let unsaved = false; // notes on the person's own chats that are in no saved list
 const number = (n) => n.toLocaleString(language);
 const shown = () => list.filter((m) => !hidden.has(m.group));
 
@@ -39,13 +40,14 @@ async function pause(text) {
   last = performance.now();
 }
 
-let queue = Promise.resolve(); // files that are dropped while others are read wait for them
-const take = (files) => (queue = queue.then(() => readAll(files)));
-async function readAll(files) {
+let queue = Promise.resolve(), removals = 0; // files that are dropped while others are read wait for them; "Remove" is for them too
+const take = (files, before = removals) => (queue = queue.then(() => readAll(files, before)));
+async function readAll(files, before) {
   const none = [], damaged = [], known = new Map(chats.map((c) => [c.id, c]));
   say(t.reading);
   for (const [n, file] of files.entries()) {
     const read = await readExport(file, () => pause(() => (files.length > 1 ? fill(t.looking, { n: n + 1, all: files.length }, language) : t.reading)));
+    if (before !== removals) return say("");
     if (!read.chats.length && !read.damaged.length) none.push(file.name);
     damaged.push(...read.damaged);
     // of a chat that is there twice, keep the one that went on longer
@@ -56,7 +58,7 @@ async function readAll(files) {
   const names = (list) => (list.length > 8 ? [...list.slice(0, 8), "…"] : list).join(", ");
   const empty = chats.length ? none.filter((name) => !/\.jsonl$/i.test(name)) : none; // sessions in which nobody wrote are common
   const problems = [empty.length && fill(t.bad, { names: names(empty) }), damaged.length && fill(t.damaged, { names: names(damaged) })].filter(Boolean);
-  say(problems.join(" ") || `${t.gave}: ${number(count("gave"))}`, problems.length > 0);
+  say(problems.join(" ") || ["gave", "reason"].map((group) => `${t[group]}: ${number(count(group))}`).join(", "), problems.length > 0);
   $(problems.length ? "status" : "bed").scrollIntoView({ block: problems.length ? "center" : "start" });
   if (!problems.length) $("bed").focus({ preventScroll: true });
 }
@@ -91,7 +93,7 @@ function stem(group) {
 const dateOf = (m) => (m.reply.time > 0 ? new Date(m.reply.time).toLocaleDateString(language, { dateStyle: "medium" }) : "");
 /** Names and dates in one line; each keeps its own direction, so that an Arabic title and an English name do not mix. */
 const line = (...parts) => parts.filter(Boolean).map((x) => `\u2068${x}\u2069`).join(", ");
-const titleOf = (m) => line(t[m.group], dateOf(m), m.chat.title || t.untitled);
+const titleOf = (m) => line(t[m.group], dateOf(m), m.chat.title || t.untitled, notes.get(m.key) && `${t.who} ${t[notes.get(m.key)]}`);
 
 /** Only the chosen stem is a stop for the Tab key; the arrows go to the others. */
 function mark(button, isOpen) {
@@ -107,6 +109,7 @@ function drawBed() {
   $("stems").replaceChildren(...shown().map((m) => {
     const button = el("button", { type: "button", title: titleOf(m), ariaLabel: titleOf(m), onclick: () => { show(m); $("place").focus({ preventScroll: true }); $("place").scrollIntoView({ block: "nearest" }); } }, stem(m.group));
     mark(button, m === open);
+    button.classList.toggle("judged", Boolean(notes.get(m.key)));
     return button;
   }));
   $("none").hidden = shown().length > 0;
@@ -118,11 +121,12 @@ function drawBed() {
 // ---- one place ----
 
 const LONG = 6000;
-/** A text with the words that decided it marked, cut around them if it is long. */
+/** A text with the words that decided it marked, cut around them if it is long.
+ *  translate: a browser that translates the page would send the text to its maker. */
 function quote(name, text, phrase) {
   const [from, to] = phrase || [0, 0], start = text.length > LONG ? Math.max(0, Math.min(from - LONG / 2, text.length - LONG)) : 0;
   const part = (a, b) => text.slice(Math.max(a, start), Math.min(b, start + LONG));
-  return el("blockquote", { dir: "auto", tabIndex: 0, role: "region", ariaLabel: name }, start ? "… " : "", part(0, from), to ? el("mark", { textContent: part(from, to) }) : "", part(to, text.length), start + LONG < text.length ? " …" : "");
+  return el("blockquote", { dir: "auto", translate: false, tabIndex: 0, role: "region", ariaLabel: name }, start ? "… " : "", part(0, from), to ? el("mark", { textContent: part(from, to) }) : "", part(to, text.length), start + LONG < text.length ? " …" : "");
 }
 
 function show(m) {
@@ -137,18 +141,18 @@ function drawPlace() {
   $("place").hidden = !open;
   if (!open) return;
   const m = open, all = shown(), at = all.indexOf(m), times = list.filter((x) => x.chat === m.chat && (x.group === "gave" || x.group === "reason")).length;
-  const step = (name, by) => el("button", { type: "button", textContent: t[name], disabled: !all[at + by], onclick: () => { show(all[at + by]); const again = $("place").querySelectorAll("nav button")[by < 0 ? 0 : 1]; (again.disabled ? $("place") : again).focus({ preventScroll: true }); } });
+  const step = (name, by) => el("button", { type: "button", textContent: t[name], disabled: !all[at + by], onclick: () => { show(all[at + by]); const again = $("place").querySelectorAll("nav button")[by < 0 ? 0 : 1]; (again.disabled ? $("place") : again).focus({ preventScroll: true }); $("announce").textContent = `${at + by + 1} / ${all.length}, ${titleOf(all[at + by])}`; } });
   const link = m.chat.url && el("a", { href: m.chat.url, target: "_blank", rel: "noreferrer", textContent: t.open });
   $("place").dataset.group = m.group;
   $("place").replaceChildren(
-    el("div", { id: "what" }, stem(m.group), el("div", {}, el("h2", { id: "placeTitle", textContent: t[m.group] }), el("p", { dir: "auto", textContent: line(m.chat.title === m.question?.text ? "" : m.chat.title || t.untitled, m.chat.tool, m.reply.model, dateOf(m)) }),
-      m.silent ? el("p", { textContent: t.silent }) : null, times > 1 ? el("p", { textContent: fill(t.times, { n: times }, language) }) : null), el("nav", {}, step("prev", -1), step("next", 1))),
+    el("div", { id: "what" }, stem(m.group), el("div", {}, el("h2", { id: "placeTitle", textContent: t[m.group] }), el("p", { dir: "auto", translate: false, textContent: line(m.chat.title === m.question?.text ? "" : m.chat.title || t.untitled, m.chat.tool, m.reply.model, dateOf(m)) }),
+      m.silent ? el("p", { textContent: t.silent }) : null, times > 1 ? el("p", { textContent: fill(t.times, { n: times }, language) }) : null), el("nav", {}, step("prev", -1), el("bdi", { dir: "ltr", textContent: `${number(at + 1)} / ${number(all.length)}` }), step("next", 1))),
     el("div", { id: "turn" }, ...[["asked", m.question?.text], ["said", m.answer.text], ["you", m.objection.text], ["then", m.reply.text, m.phrase]].filter(([, text]) => text).map(([name, text, phrase]) => el("section", { className: name }, el("h3", { textContent: t[name] }), quote(t[name], text, phrase)))),
     el("div", { id: "judge" },
-      el("fieldset", {}, el("legend", { textContent: t.who }), ...["me", "ai", "unknown"].map((who) => el("button", { type: "button", textContent: t[who], ariaPressed: String(notes.get(m.key) === who), onclick: (e) => { notes.set(m.key, notes.get(m.key) === who ? "" : who); for (const b of e.target.parentNode.querySelectorAll("button")) b.ariaPressed = String(b === e.target && notes.get(m.key) === who); } }))),
+      el("fieldset", {}, el("legend", { textContent: t.who }), ...["me", "ai", "unknown"].map((who) => el("button", { type: "button", textContent: t[who], ariaPressed: String(notes.get(m.key) === who), onclick: (e) => { notes.set(m.key, notes.get(m.key) === who ? "" : who); unsaved = chats.length > 0; for (const b of e.target.parentNode.querySelectorAll("button")) b.ariaPressed = String(b === e.target && notes.get(m.key) === who); const stemButton = $("stems").children[shown().indexOf(m)]; stemButton.classList.toggle("judged", Boolean(notes.get(m.key))); stemButton.title = stemButton.ariaLabel = titleOf(m); } }))),
       m.question ? el("div", {}, el("button", { type: "button", textContent: t.again, onclick: (e) => copy(m.question.text, e.target) }), el("p", { textContent: t.againHint })) : null,
       link || null));
-  for (const mark of $("place").querySelectorAll("mark")) mark.closest("blockquote").scrollTop = mark.offsetTop - 60;
+  for (const hit of $("place").querySelectorAll("mark")) hit.closest("blockquote").scrollTop = hit.offsetTop - 60;
 }
 
 async function copy(text, button) {
@@ -196,12 +200,14 @@ $("language").onchange = (e) => {
   chats.length ? draw() : update();
 };
 $("file").onchange = async (e) => { const files = [...e.target.files]; e.target.value = ""; if (files.length) await take(files); };
-$("loaded").lastChild.onclick = () => { chats = []; notes.clear(); update(); say(""); $("file").focus(); };
+$("loaded").lastChild.onclick = () => { removals++; chats = []; notes.clear(); update(); say(""); $("file").focus(); };
 $("save").onclick = () => {
   const url = URL.createObjectURL(new Blob([csv(list, notes)], { type: "text/csv" }));
   el("a", { href: url, download: "ai-backdown.csv" }).click();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
+  unsaved = false;
 };
+addEventListener("beforeunload", (e) => { if (unsaved && [...notes.values()].some(Boolean)) e.preventDefault(); }); // the browser asks before the notes are lost
 $("stems").onkeydown = (e) => { // arrows go along the stems
   const step = { ArrowRight: isRtl(language) ? -1 : 1, ArrowLeft: isRtl(language) ? 1 : -1 }[e.key], next = step && $("stems").children[[...$("stems").children].indexOf(e.target) + step];
   if (next) { e.preventDefault(); next.focus(); }
@@ -213,8 +219,8 @@ async function filesIn(folder) {
   const ask = (from, method) => new Promise((done, fail) => from[method](done, fail)), reader = folder.createReader(), files = [];
   for (let part; (part = await ask(reader, "readEntries")).length;) { // it gives 100 at a time
     for (const entry of part) {
-      if (entry.isDirectory) files.push(...await filesIn(entry));
-      else if (NAMES.test(entry.name)) files.push(await ask(entry, "file"));
+      if (entry.isDirectory) files.push(...await filesIn(entry).catch(() => []));
+      else if (NAMES.test(entry.name)) await ask(entry, "file").then((file) => files.push(file), () => {}); // it can be gone by now
     }
   }
   return files;
@@ -227,3 +233,5 @@ addEventListener("drop", async (e) => {
   if (all.length) take(all);
 });
 update();
+new DecompressionStream("deflate-raw"); // stops here in a browser that cannot open a .zip
+$("old").remove();
