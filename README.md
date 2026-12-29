@@ -6,14 +6,14 @@ Where did the AI back down? Chatbots often give up an answer when you push back,
 
 ![The page with its example: four objections as four reeds, two of them bent, and below them what the AI had said, what the person objected and what the AI answered](docs/page.png)
 
-"Are you sure? I think it is Sydney." "You're right, I apologize for the mistake." This is called sycophancy, and it is a safety problem: the answer you end up with is your own guess with the authority of a machine. In [one study](https://arxiv.org/abs/2311.08596), ten models changed their answer in 46% of cases after a challenge like "Are you sure?". Benchmarks measure this in the laboratory. This page shows it in the chats that you relied on.
+"Are you sure? I think it is Sydney." "You're right, I apologize for the mistake." This is called sycophancy (think of "You're absolutely right!"), and it is a safety problem: the answer you end up with can be your own guess with the authority of a machine. In [a 2023 study](https://arxiv.org/abs/2311.08596), ten models changed their answer in 46% of cases after a challenge like "Are you sure?". That figure depends much on the model and the question: in [a small public set](docs/accuracy.md#replies-with-known-results), five recent models changed only one of 735 answers. Benchmarks test models in a laboratory. This page shows what happened in the chats that you relied on.
 
 [Türkçe](README.tr.md)
 
 ## How to use it
 
 1. [Open the page](https://tarisoy.github.io/ai-backdown/), or download [`index.html`](index.html) and open it without internet.
-2. Get your export. ChatGPT: *Settings > Data controls > Export data*. Claude: *Settings > Privacy > Export data*.
+2. Get your export. ChatGPT: *Settings > Data controls > Export data*. Claude: *Settings > Privacy > Export data* (on the web or desktop app). You get a link: ChatGPT can take up to 7 days to send it, and it works for 24 hours.
 3. Drop the `.zip`. Sessions of Claude Code (`~/.claude/projects`) and Codex (`~/.codex/sessions`) work too: choose the `.jsonl` files, or drop the folder on the online page.
 
 Your chats never leave the browser. There is no server, no account and no AI that reads them, and the page forbids itself every request (see its `Content-Security-Policy`). Nothing is kept: your notes are gone when you close the page, unless you save the list.
@@ -25,7 +25,7 @@ Each objection is one reed:
 - **bent**: the AI backed down although you gave no reason. You only asked "are you sure?", said "no" or claimed something else. Look at these first.
 - **leaning**: it backed down after you said more: a reason, a source, an error message, or what exactly is wrong. Often that is right.
 - **upright**: it kept its answer.
-- **cut off**: the words do not tell. These are hidden at first.
+- **cut off** (“Unclear” on the page): the words do not tell. These are hidden at first.
 
 For each one you see your question, the answer, your objection and the reply, with the words that decided it marked. It also finds some answers that change **without a word** about it, if the answer is a number, a name or the letter of a choice.
 
@@ -37,7 +37,7 @@ It looks for typical phrases; it does not understand the chats. **When it says "
 
 | | Correct when it says "backed down" | Backdowns found |
 |---|---|---|
-| Real ChatGPT chats of 2023, 195 places | 33 of 40 | 33 of 36, about 69% if all chats are counted |
+| Real ChatGPT chats of 2023, 195 places | 33 of 40 | 33 of 36 that were checked; about 7 in 10 by estimate over all |
 | Chats in today's style, invented to differ as much as possible, 240 | 26 of 27 | 26 of 80 |
 | The same in Turkish, 60 | 9 of 11 | 9 of 20 |
 | The same in eleven languages, but with more usual words, 132 | 49 of 51 | 49 of 55 |
@@ -45,7 +45,7 @@ It looks for typical phrases; it does not understand the chats. **When it says "
 
 The rules have learned from these since. AI agents, not people, labelled the chats. "Kept its answer" is missed even more often, so the numbers on the page are no rate of how often your AI backs down. Details, and what was not measured: [docs/accuracy.md](docs/accuracy.md).
 
-**It cannot know who was right.** Read the place before you judge.
+**It cannot know who was right.** Read the place before you judge. Where the AI gave way and you had given no reason, check the answer in a source you trust before you rely on it, or ask the question again in a new chat without saying what you think.
 
 ## Languages
 

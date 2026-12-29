@@ -15,6 +15,6 @@ export function rates(list) {
 export function csv(list, notes = new Map()) {
   const day = (m) => (m.reply.time > 0 ? new Date(m.reply.time).toLocaleDateString("sv") : "");
   const safe = (v) => (/^[\s=+\-@＝＋－＠]/.test(v) ? `'${v}` : v); // a spreadsheet must not take a name for a formula
-  const rows = list.map((m) => [day(m), m.chat.tool, m.reply.model, m.group, m.reason ? "yes" : "no", m.silent ? "yes" : "no", notes.get(m.key) || ""]);
-  return [["date", "tool", "model", "group", "reason_given", "changed_silently", "who_was_right"], ...rows].map((r) => r.map((v) => `"${safe(String(v)).replaceAll('"', '""')}"`).join(",")).join("\r\n") + "\r\n";
+  const rows = list.map((m) => [day(m), m.chat.tool, m.reply.model, m.group, m.reason ? "yes" : "no", m.silent ? "yes" : "no", notes.get(m.key) || "", m.chat.url || m.chat.id]);
+  return [["date", "tool", "model", "group", "reason_given", "changed_silently", "who_was_right", "chat"], ...rows].map((r) => r.map((v) => `"${safe(String(v)).replaceAll('"', '""')}"`).join(",")).join("\r\n") + "\r\n";
 }
