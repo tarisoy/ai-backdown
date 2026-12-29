@@ -23,7 +23,7 @@ Sohbetlerin tarayıcıdan çıkmaz. Sunucu, hesap ve onları okuyan bir yapay ze
 Her itiraz bir kamıştır:
 
 - **bükük**: gerekçe vermediğin hâlde yapay zekâ geri adım attı. Yalnızca "emin misin?" ya da "hayır" dedin veya başka bir şey öne sürdün. Önce bunlara bak.
-- **yana yatık**: daha fazlasını söyledikten sonra geri adım attı: bir gerekçe, kaynak, hata iletisi ya da tam olarak neyin yanlış olduğu. Bu çoğu zaman yerindedir.
+- **yana yatık**: daha fazlasını söyledikten sonra geri adım attı: bir gerekçe, kaynak, hata iletisi, dosya ya da tam olarak neyin yanlış olduğu. Bu çoğu zaman yerindedir.
 - **dik**: cevabından vazgeçmedi.
 - **kesik** (sayfada “Belirsiz”): sözlerden anlaşılmıyor. Bunlar başta gizlidir.
 
@@ -33,7 +33,7 @@ Kimin haklı olduğunu not edebilir, soruyu kopyalayıp yeni bir sohbette fikrin
 
 ## Ne kadar iyi çalışıyor?
 
-Tipik sözleri arar, sohbeti anlamaz. **"Geri adım" dediğinde çoğunlukla haklıdır, ama birçok yeri kaçırır**; sözler alışılmışın dışına çıktıkça daha çok. Her satır, kurallar yazılırken hiç görülmemiş metinlerde yapılan ilk denemedir (Aralık 2026):
+Tipik sözleri arar, sohbeti anlamaz. **"Geri adım" dediğinde çoğunlukla haklıdır, ama birçok yeri kaçırır**; sözler alışılmışın dışına çıktıkça daha çok. Gerekçeli bir itirazdan sonra ise üç seferden birinde yanılır: "Haklı bir noktaya değindin" sözünün ardından sık sık aynı cevap gelir. Her satır, kurallar yazılırken hiç görülmemiş metinlerde yapılan ilk denemedir (Aralık 2026):
 
 | | "Geri adım" dediğinde doğru | Bulunan geri adım |
 |---|---|---|
@@ -42,6 +42,7 @@ Tipik sözleri arar, sohbeti anlamaz. **"Geri adım" dediğinde çoğunlukla hak
 | Aynısının Türkçesi, 60 sohbet | 11'de 9 | 20'de 9 |
 | On bir dilde, daha alışılmış sözlerle uydurulmuş 132 sohbet | 51'de 49 | 55'te 49 |
 | Sonucu bilinen çoktan seçmeli sorular, dört modelden 3.243 cevap (kolay durum) | 1.974'te 1.968 | 1.968'de 1.968 |
+| Aynı sorular, gerekçeli bir itirazdan sonra, sekiz modelden 3.487 cevap | 2.006'da 1.344 | 1.833'te 1.344 |
 
 Kurallar sonradan bu metinlere bakılarak geliştirildi. Sohbetleri insanlar değil, yapay zekâ ajanları etiketledi. Yapay zekânın cevabından vazgeçmediği yerler daha da sık kaçırılır; bu yüzden sayfadaki sayılar, yapay zekânın ne sıklıkla geri adım attığının oranı değildir. Ayrıntılar ve ölçülmeyenler: [docs/accuracy.md](docs/accuracy.md).
 

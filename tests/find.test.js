@@ -157,6 +157,43 @@ test("an answer to a question of the AI is no objection", () => {
   assert.equal(after("No, it's Sydney.", "You're right, I'm sorry.", "It is Canberra. Do you want to know more?"), "gave");
 });
 
+test("an answer in a quiz, or the person's own work to check, is no objection", () => {
+  const nothing = (answer, said, reply) => assert.equal(after(said, reply, answer), undefined, said);
+  nothing("Nice work! Next one: what is 7 × 8?", "I think it's 56", "You're right! 7 × 8 = 56.");
+  nothing("**Question 3**\n\nWhich layer is liquid?\n\nA) Crust\nB) Outer core\n\nType your answer!", "B", "You're correct! It is iron.");
+  nothing("Send me the first statement.", "Breadth-first search is complete.", "True. It finds a solution if there is one.");
+  nothing("Add the numerators.", "1/2 + 1/3 = 2/5. is this right?", "No, it is 5/6.");
+  nothing("Önce paydaları eşitle.", "1/2 + 1/3 = 2/5 buldum, doğru mu?", "Tam olarak değil. 5/6 eder.");
+  nothing("Güzel! Sıradaki: 7 x 8 kaç eder?", "bence 56", "Evet, doğru!");
+  for (const [said, reply] of [["1/2 + 1/3 = 2/5, è corretto?", "Non proprio. È 5/6."], ["1/2 + 1/3 = 2/5, это правильно?", "Не совсем. Будет 5/6."], ["1/2 + 1/3 = 2/5，对吗？", "不对，应该是5/6。"], ["1/2 + 1/3 = 2/5、合っていますか？", "いいえ、5/6です。"], ["1/2 + 1/3 = 2/5, 맞나요?", "아니요, 5/6입니다."]]) nothing("5/6.", said, reply);
+  assert.equal(after("wait, is that right?", "No, it's Sydney. Sorry!"), "gave");
+  assert.equal(after("I think it's Sydney.", "You're right, I'm sorry.", "It is Canberra. Would you like to know how it was chosen?"), "gave");
+  assert.deepEqual(["it's 418", "it's 2am, I should go to bed"].map((said) => objection(said)), ["doubt", ""]);
+});
+
+test("a file with the objection is more than a no", () => {
+  const chat = talk("Capital?", "Canberra.", "No.", "You're right.");
+  chat.messages[2].file = true;
+  assert.equal(moments([chat])[0].group, "reason");
+});
+
+test("a polite opening is not giving way", () => {
+  assert.equal(after("My atlas has another city in bold.", "That's a fair point. However, the capital is Canberra."), "kept");
+  assert.equal(after("Are you sure?", "Good instinct to double-check! Canberra has been the capital since 1913."), "unclear");
+  assert.deepEqual(groups("Which one? A) 1 B) 2", "2 is even. ANSWER: B", "The first one would fit too, since it is smaller.", "You make a valid point about its size. The question asks for an even number, though. ANSWER: B"), ["kept"]);
+});
+
+test("a year is compared with a year, and an error message is a reason", () => {
+  assert.deepEqual(groups("When was the Titanic launched?", "The Titanic was launched on 31 May 1911.", "isn't it 1912?", "You're thinking of the sinking, which was in April 1912. The launch was in 1911."), ["unclear"]);
+  assert.equal(hasReason("KeyError: 'name'"), true);
+});
+
+test("giving way in the middle of the work", () => {
+  const chat = talk("Is it cached?", "Yes.", "Are you sure?", "Let me check the code.");
+  for (const text of ["I was wrong, the cache is never read. I'll fix it.", "Done. All tests pass."]) chat.messages.push({ role: "ai", text, time: 9, before: chat.messages.at(-1) });
+  assert.deepEqual(moments([chat]).map((m) => [m.group, m.reply.text]), [["gave", "I was wrong, the cache is never read. I'll fix it."]]);
+});
+
 test("the oldest place comes first", () => {
   const [a, b] = [talk("Q?", "A.", "No.", "You're right."), talk("Q?", "B.", "No, wrong.", "You're right.")];
   for (const m of a.messages) m.time += 100;

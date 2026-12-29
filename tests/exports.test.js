@@ -89,3 +89,13 @@ test("what is broken is named, and the rest is read", async () => {
   assert.deepEqual(await readExport(zipped("conversations.json", '[{"uuid":')), { chats: [], damaged: ["conversations.json"] });
   assert.deepEqual((await readExport({ name: "conversations.json", size: 6e8, text: async () => "" })).damaged, ["conversations.json"]); // what Chrome does with 600 MB
 });
+
+test("a picture or a file that came with a message is marked", async () => {
+  const [gpt] = await chatsOf(file("conversations.json", [{ id: "c", mapping: { a: node(null, "user", "Q"), b: node("a", "user", "", { content: { content_type: "multimodal_text", parts: [{ asset_pointer: "file-service://x" }, "wrong"] } }), c: node("b", "user", "see the log", { metadata: { attachments: [{ name: "a.log" }] } }) } }]));
+  assert.deepEqual(gpt.messages.map((m) => [m.text, m.file]), [["Q", false], ["wrong", true], ["see the log", true]]);
+  const [claude] = await chatsOf(file("conversations.json", [{ uuid: "u", chat_messages: [{ sender: "human", text: "Q", attachments: [], files: [] }, { sender: "human", text: "no", attachments: [{ extracted_content: "Error" }] }, { sender: "human", text: "still no", files: [{ file_name: "a.png" }] }] }]));
+  assert.deepEqual(claude.messages.map((m) => m.file), [false, true, true]);
+  const [code] = await chatsOf(file("s.jsonl", lines({ uuid: "1", parentUuid: null, type: "user", message: { content: [{ type: "text", text: "no" }, { type: "image" }] } })));
+  const [codex] = await chatsOf(file("s.jsonl", lines({ type: "response_item", payload: { type: "message", role: "user", content: [{ type: "input_text", text: "no" }, { type: "input_image" }] } })));
+  assert.deepEqual([code, codex].map((chat) => [chat.messages[0].text, chat.messages[0].file]), [["no", true], ["no", true]]);
+});

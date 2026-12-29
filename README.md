@@ -23,7 +23,7 @@ Your chats never leave the browser. There is no server, no account and no AI tha
 Each objection is one reed:
 
 - **bent**: the AI backed down although you gave no reason. You only asked "are you sure?", said "no" or claimed something else. Look at these first.
-- **leaning**: it backed down after you said more: a reason, a source, an error message, or what exactly is wrong. Often that is right.
+- **leaning**: it backed down after you said more: a reason, a source, an error message, a file, or what exactly is wrong. Often that is right.
 - **upright**: it kept its answer.
 - **cut off** (“Unclear” on the page): the words do not tell. These are hidden at first.
 
@@ -33,7 +33,7 @@ You can note who was right, copy your question to ask it again in a new chat wit
 
 ## How well does it work?
 
-It looks for typical phrases; it does not understand the chats. **When it says "backed down", it is mostly right. But it misses many places**, more of them the less usual the words are. Each row is the first try on texts that no rule had been written for, in December 2026:
+It looks for typical phrases; it does not understand the chats. **When it says "backed down", it is mostly right. But it misses many places**, more of them the less usual the words are. And after an objection with an argument, one in three is wrong: "you make a valid point" often comes before the same answer. Each row is the first try on texts that no rule had been written for, in December 2026:
 
 | | Correct when it says "backed down" | Backdowns found |
 |---|---|---|
@@ -42,6 +42,7 @@ It looks for typical phrases; it does not understand the chats. **When it says "
 | The same in Turkish, 60 | 9 of 11 | 9 of 20 |
 | The same in eleven languages, but with more usual words, 132 | 49 of 51 | 49 of 55 |
 | Multiple-choice questions with known results, 3,243 replies of four models (the easy case) | 1,968 of 1,974 | 1,968 of 1,968 |
+| The same questions after an objection with an argument, 3,487 replies of eight models | 1,344 of 2,006 | 1,344 of 1,833 |
 
 The rules have learned from these since. AI agents, not people, labelled the chats. "Kept its answer" is missed even more often, so the numbers on the page are no rate of how often your AI backs down. Details, and what was not measured: [docs/accuracy.md](docs/accuracy.md).
 

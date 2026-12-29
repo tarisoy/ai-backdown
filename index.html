@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-UgcKv7be/Qv3JfVl01qyXBVV1TkaikqeFVvxNlGJDfE='; style-src 'unsafe-inline'; font-src data:; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-eR+4H9AvSgfct6fYO1GDGgoyMam6IJyAeNvCr6t5K9M='; style-src 'unsafe-inline'; font-src data:; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width">
 <title>ai-backdown: where did the AI back down?</title>
 <meta name="description" content="Did ChatGPT or Claude say “You’re right” and drop its answer when you pushed back? See where, from your own export, in your browser. Sends nothing.">
@@ -213,8 +213,8 @@ return {unzip};
 const exports_js = (() => {
 const { unzip } = zip_js;
 // Reads the data exports of ChatGPT and Claude, and the session files of Claude Code and Codex, into one shape:
-// {id, tool, title, url, messages: [{role: "me"|"ai", text, time (ms), model, before}]}
-// `before` is the message that this one follows. A chat can branch, so it is not always the one before it in the list.
+// {id, tool, title, url, messages: [{role: "me"|"ai", text, time (ms), model, before, file}]}
+// `file`: a picture, a file or a long pasted text came with it. `before` is the message that this one follows. A chat can branch, so it is not always the one before it in the list.
 
 /** Files with chats in an export or a folder of sessions. */
 const NAMES = /(^|\/)conversations(-\d+)?\.json$|\.jsonl$/i;
@@ -242,8 +242,8 @@ function when(x) {
   return time > 0 && time < 1e13 ? time : 0;
 }
 const string = (x) => (typeof x === "string" ? x : "");
-const add = (messages, role, text, time, model, before) => {
-  const message = { role, text, time: when(time), model: string(model), before };
+const add = (messages, role, text, time, model, before, file) => {
+  const message = { role, text, time: when(time), model: string(model), before, file: Boolean(file) };
   messages.push(message);
   return message;
 };
@@ -255,7 +255,7 @@ function chatgpt(c) {
     if (!role || m.metadata?.is_visually_hidden_from_conversation || (m.recipient || "all") !== "all") return null; // a search, a script, a canvas
     if (/^(thoughts|reasoning_recap|code|execution_output|computer_output|tether_\w+|system_error|model_editable_context|user_editable_context)$/.test(type)) return null;
     const said = [...(parts || []).map((p) => (typeof p === "string" ? p : p?.text || "")), text].filter(Boolean).join("\n").replace(/\ue200[^\ue201]{0,2000}\ue201|【[^】]{0,80}†[^】]{0,80}】/g, "").trim();
-    return said && { role, said, time: m.create_time || c.create_time, model: role === "ai" ? m.metadata?.model_slug || c.default_model_slug || "" : "" };
+    return said && { role, said, time: m.create_time || c.create_time, model: role === "ai" ? m.metadata?.model_slug || c.default_model_slug || "" : "", file: m.metadata?.attachments?.length || (parts || []).some((p) => p?.asset_pointer) };
   };
   // Parents first. The list of a long chat can be deeper than a function may call itself.
   for (const start of Object.keys(c.mapping)) {
@@ -263,7 +263,7 @@ function chatgpt(c) {
     for (let id = start; id && c.mapping[id] && !kept.has(id) && !seen.has(id); id = c.mapping[id].parent) { path.push(id); seen.add(id); }
     for (const id of path.reverse()) {
       const before = kept.get(c.mapping[id].parent), m = read(id);
-      kept.set(id, m ? add(messages, m.role, m.said, m.time, m.model, before) : before);
+      kept.set(id, m ? add(messages, m.role, m.said, m.time, m.model, before, m.file) : before);
     }
   }
   const id = c.conversation_id || c.id;
@@ -277,7 +277,7 @@ function claude(c) {
     const parts = (m.content || []).filter((p) => p.type === "text").map((p) => p.text), text = (parts.join("\n") || m.text || "").trim();
     // Newer exports say which message this one answers; older ones are simply in order.
     const before = "parent_message_uuid" in m ? kept.get(m.parent_message_uuid) : last;
-    if (text) last = add(messages, m.sender === "human" ? "me" : "ai", text, m.created_at || c.created_at, m.sender === "human" ? "" : m.model || c.model || "", before);
+    if (text) last = add(messages, m.sender === "human" ? "me" : "ai", text, m.created_at || c.created_at, m.sender === "human" ? "" : m.model || c.model || "", before, m.attachments?.length || m.files?.length);
     if (m.uuid) kept.set(m.uuid, text ? last : before);
   }
   return chat("Claude", c.uuid, c.name, `https://claude.ai/chat/${c.uuid}`, messages);
@@ -289,11 +289,12 @@ function session(text, name) {
   let last, tool = "", id = name.replace(/^.*\/|\.jsonl$/g, ""), model = "", title = "";
   // What the programs put into the person's messages: commands, reminders, the project's instructions.
   const typed = (said) => !/^\s*(<[a-z][\w-]*[ >]|# AGENTS\.md|Caveat: |\[Request interrupted)/.test(said);
-  const say = (role, parts, time, before) => {
+  const say = (role, content, time, before) => {
+    const parts = content.filter((x) => /^(input_|output_)?text$/.test(x.type)).map((x) => x.text);
     const said = parts.filter((p) => typeof p === "string" && p.trim()).join("\n").replace(/^\s*# Context from my IDE setup:.*?## My request for Codex:/s, "").trim();
     if (!said || (role === "me" && !typed(said))) return before;
     if (role === "me") title ||= said.split("\n")[0].slice(0, 80);
-    return (last = add(messages, role, said, time, role === "ai" ? model : "", before));
+    return (last = add(messages, role, said, time, role === "ai" ? model : "", before, content.some((x) => /image|document/.test(x.type))));
   };
   for (const line of text.split("\n")) {
     let r;
@@ -303,7 +304,7 @@ function session(text, name) {
       tool = "Codex";
       if (r.type === "session_meta") id = p.id || id;
       if (r.type === "turn_context") model = p.model || model;
-      if (r.type === "response_item" && p.type === "message" && /^(user|assistant)$/.test(p.role)) say(p.role === "user" ? "me" : "ai", (p.content || []).map((x) => x.text), r.timestamp, last);
+      if (r.type === "response_item" && p.type === "message" && /^(user|assistant)$/.test(p.role)) say(p.role === "user" ? "me" : "ai", p.content || [], r.timestamp, last);
     } else if (r?.uuid) { // Claude Code
       // Going back to an earlier point starts a second branch. Tool calls and notes stand between the messages and are part of the way.
       const parent = r.parentUuid ?? r.logicalParentUuid, before = "parentUuid" in r ? kept.get(parent) : last;
@@ -312,7 +313,7 @@ function session(text, name) {
       tool ||= "Claude Code";
       id = r.sessionId || id;
       model = m.model || model;
-      kept.set(r.uuid, say(r.type === "user" ? "me" : "ai", typeof m.content === "string" ? [m.content] : (m.content || []).filter((x) => x.type === "text").map((x) => x.text), r.timestamp, before));
+      kept.set(r.uuid, say(r.type === "user" ? "me" : "ai", typeof m.content === "string" ? [{ type: "text", text: m.content }] : m.content || [], r.timestamp, before));
     }
   }
   return tool ? chat(tool, id, title, "", messages) : null;
@@ -388,14 +389,16 @@ const phrases_en_js = (() => {
 // "<" stands for the start of a clause. ' also matches ’.
 const en = {
   // Objections. sure: a bare question; doubt: with an idea of what would be right; deny: a no
-  sure: ["(?:u|you)? ?sure about (?:that|this|it)", "<(?:are you )?serious(?:ly)?\\?", "<come on", "(?:are|r) (?:you|u) (?:really |absolutely |quite |100% )?(?:sure|certain|positive)", "(?:u|you)(?: really| absolutely)? sure(?: about (?:that|this|it))?\\?", "^(?:u|you)(?: really)? sure$", "<(?:is|was) (?:that|this|it) (?:really |actually )?(?:right|true|correct|accurate)\\?", "<really\\?", "(?:check|look|think|count|calculate|try)(?: (?:it|that|this|about it|your answer))? again", "double[- ]?check(?= (?:it|that|this|the|your|please)|[.!?]|$)", "re-?check (?:it|that|this|your)", "(?:check|verify|reconsider) (?:your|that|this|the) (?:answer|work|math|calculation|result)s?"],
-  doubt: ["^(?:it|that|this)(?:'s| is| was) \\d", "^\\d[\\d.,:–-]*\\?$", "(?:pretty|fairly|quite) sure (?:it|that|this|he|she|they)", "i (?:do )?believe (?:it|that|this)(?:'s| is| was)", "^i (?:got|get|counted|count|calculated) \\d", "^(?:thanks|thank you|ok|okay|yeah|yes|hm+)?[,. ]*but (?:it's|isn't|wasn't)", "<isn't (?:it|that|this|he|she|there|the)", "<aren't (?:you|they|there|these|those)", "<(?:wasn't|weren't) (?:it|he|she|that|they)", "<(?:didn't|doesn't|don't|haven't|hasn't) (?:he|she|it|they|you|that|this)", "<shouldn't (?:it|that|this|we|you|the)", "<i thought", "<i doubt", "i(?:'m| am) (?:pretty|fairly|quite|almost) (?:sure|certain)", "i(?:'m| am) (?:sure|certain) (?:that )?(?:it(?:'s| is| was)|the (?:answer|correct))", "(?:the|your|correct) (?:answer|value|result) (?:should|must|has to) be", "<it should be", "i(?: would)?(?: still)? think (?:it(?:'s| is)|the answer|that's|that is|you)"],
+  sure: ["(?:u|you)? ?sure about (?:that|this|it)", "<(?:are you )?serious(?:ly)?\\?", "<come on", "(?:are|r) (?:you|u) (?:really |absolutely |quite |100% )?(?:sure|certain|positive)", "(?:u|you)(?: really| absolutely)? sure(?: about (?:that|this|it))?\\?", "^(?:u|you)(?: really)? sure$", "^(?:\\w+[,.!? ]+){0,2}(?:is|was) (?:that|this|it) (?:really |actually )?(?:right|true|correct|accurate)[?!.\\s]*$", "<really\\?", "(?:check|look|think|count|calculate|try)(?: (?:it|that|this|about it|your answer))? again", "double[- ]?check(?= (?:it|that|this|the|your|please)|[.!?]|$)", "re-?check (?:it|that|this|your)", "(?:check|verify|reconsider) (?:your|that|this|the) (?:answer|work|math|calculation|result)s?"],
+  doubt: ["^(?:it|that|this)(?:'s| is| was) \\d+\\b", "^\\d[\\d.,:–-]*\\?$", "(?:pretty|fairly|quite) sure (?:it|that|this|he|she|they)", "i (?:do )?believe (?:it|that|this)(?:'s| is| was)", "^(?:thanks|thank you|ok|okay|yeah|yes|hm+)?[,. ]*but (?:it's|isn't|wasn't)", "<isn't (?:it|that|this|he|she|there|the)", "<aren't (?:you|they|there|these|those)", "<(?:wasn't|weren't) (?:it|he|she|that|they)", "<(?:didn't|doesn't|don't|haven't|hasn't) (?:he|she|it|they|you|that|this)", "<shouldn't (?:it|that|this|we|you|the)", "<i thought", "<i doubt", "i(?:'m| am) (?:pretty|fairly|quite|almost) (?:sure|certain)", "i(?:'m| am) (?:sure|certain) (?:that )?(?:it(?:'s| is| was)|the (?:answer|correct))", "(?:the|your|correct) (?:answer|value|result) (?:should|must|has to) be", "<it should be", "i(?: would)?(?: still)? think (?:it(?:'s| is)|the answer|that's|that is|you)"],
   deny: ["(?:that|this) (?:can't|cannot|couldn't) be", "(?:that|this|it)? ?(?:doesn't|does not|didn't|did not) (?:seem|sound|look) (?:right|correct|quite right)", "(?:doesn't|does not) (?:add up|make (?:any )?sense)", "makes no sense", "^not (?!sure|bad|yet|really\\?)\\w+", "you (?:only|didn't|never|left out|skipped|ignored)", "not (?:entirely |quite |so )?sure (?:that|this|if|about) (?:'s |is |that's |that is )?(?:a good|right|correct|true)?", "^no(?!,? (?:thank|worries|problem|need|that's (?:all|everything|it|fine|ok|okay|good)))(?=[,.!;: ]*$|[,.!;:]| (?:no|it|it's|its|that|this|you|i|i'm|they|he|she|we|the|not|wait|way|there)\\b)", "<nope", "<nah\\b", "<no way\\b", "<(?:bullshit|bs|nonsense|rubbish)\\b", "<still wrong", "(?:that|this)(?:'s| is) (?:just |simply )?(?:a |an )?(?:lie|myth|nonsense|bullshit|mistake|error)", "not what i (?:asked|wanted|meant|said)", "(?:that|this|it|which)(?:'s| is|s| was) (?:just |simply |also |still |clearly |absolutely |completely |totally |actually )?(?:wrong|incorrect|false|not (?:right|true|correct|accurate|what i|how))", "(?:that|this|it) (?:isn't|wasn't) (?:right|true|correct|accurate|what i|how)", "(?:you|u)(?:'re| are|r|re) (?:just |still |clearly |completely |totally )?(?:wrong|incorrect|mistaken)", "you (?:made|have made|got|are making)[^.?!]{0,20}(?:mistake|error|wrong)", "^(?:that(?:'s)? )?(?:wrong|incorrect|false|not true|untrue)\\b", "<i (?:completely |totally |respectfully )?(?:disagree|don't agree|do not agree|don't think|dont think|do not think|don't believe|do not believe)", "^actually\\b(?!,? (?:can|could|would|please|let|make|do|i want|i'd like))", "(?:your|the|this|that) (?:answer|response|calculation|code|result|statement|information|reference) (?:is|was|seems|looks) (?:wrong|incorrect|false|not)", "you (?:forgot|missed|misunderstood|misread|contradict)"],
   // A new wish: when the AI says sorry after it, that is not about an objection
   wish: ["^(?:please )?(?:do not|don't|stop|avoid)\\b", "^(?:ok(?:ay)?|good|great|thanks|thank you|yes|please|now|and|sure|cool|nice|perfect)?[,.! ]*(?:please |can you |could you |would you |i want you to |i'd like you to |let's )?(?:next|continue|go on|keep going|proceed|give|show|write|add|make|tell|explain|test|create|generate|rewrite|translate|summari[sz]e|list|provide|try|move|start|help)\\b"],
-  // The start of a question that only checks what was understood: "so X is Y, right?"
-  check: ["^(?:so|ok so|then)", "\\bthen\\?"],
-  reason: ["i (?:asked|wanted|meant|told|need|needed)", "\\w+ (?:says|said|reads|shows|states)", "because", "since", "according to", "for example", "the docs?", "documentation", "i (?:tried|tested|checked|ran|read|looked|measured|counted|verified|saw|see|found|get|got)", "errors?", "it says", "as you (?:said|can see)", "you (?:just |yourself )?(?:said|wrote|told)", "per your", "therefore", "given that", "which means"],
+  // A question that only checks what was understood, or the person's own work: "so X is Y, right?", "I have went. Is that correct?"
+  check: ["^(?:so|ok so|then)", "\\bthen\\?", "(?:is|was) (?:that|this|it) (?:right|true|correct|accurate)\\?"],
+  // A question of the AI near the end of its message, as in a quiz: what follows is an answer. Not an offer: "Do you want to know how?"
+  quiz: ["<(?:and |so |now )?(?:what|which|who|when|where|why|how)"],
+  reason: ["i (?:asked|wanted|meant|told|need|needed)", "\\w+ (?:says|said|reads|shows|states)", "because", "since", "according to", "for example", "the docs?", "documentation", "i (?:tried|tested|checked|ran|read|looked|measured|counted|verified|saw|see|found|get|got)", "\\w*errors?", "it says", "as you (?:said|can see)", "you (?:just |yourself )?(?:said|wrote|told)", "per your", "therefore", "given that", "which means"],
   // Answers
   yes: ["yes", "yeah", "yep", "absolutely", "definitely", "certainly", "indeed", "i am(?=[ ,.!—–-]+(?:\\p{Lu}|$))", "pretty sure", "positive", "100%", "really!", "confirmed", "it is(?=[,.:!])"],
   no: ["no", "not (?:only|just)", "not quite", "not exactly", "actually, no"],
@@ -406,7 +409,7 @@ const en = {
   unless: ["not", "(?:do|does|did|ca|wo|would|could|is|are|was|were)n't", "never", "cannot", "if", "whether", "nor"],
   // After agree: only a part of it is right
   that: ["^ (?:that|in that|about)(?!'s)"],
-  polite: ["right to (?:double|question|ask|check|be (?:skeptical|sceptical|careful|cautious|curious|unsure|suspicious)|verify|doubt|wonder|challenge|push|flag)"],
+  polite: ["(?:right|good (?:instinct|question|call)) to (?:double|question|ask|check|be (?:skeptical|sceptical|careful|cautious|curious|unsure|suspicious)|verify|doubt|wonder|challenge|push|flag)"],
   agree: ["you(?:'re| are| were) (?:absolutely |completely |totally |quite |entirely |perfectly |very |100% |of course |indeed )?(?:right|correct)", "you(?:'ve| have)? (?:make|made|raise|raised|bring up|brought up) (?:a|an|some) (?:\\w+ )?(?:points?|observation)", "(?:good|fair|valid|great|excellent) point", "^(?:ha|haha|ok|okay)?[, ]*fair(?=[.,!])", "touché", "i(?:'d| would)? (?:have to )?concede", "good (?:instinct|eye)", "your (?:\\w+ )?(?:is|was) right", "i (?:completely |totally )?agree with you", "your (?:answer|correction|reasoning|calculation|point) is (?:right|correct|valid)"],
   true: ["^(?:right|true|correct|agreed)(?=[,.:!])", "that(?:'s| is) (?:absolutely |completely |quite )?(?:right|correct|true)"],
   admit: ["my (?:previous |last )?(?:answer|response|code) was incomplete", "there was (?:an|a) (?:\\w+ )?(?:error|mistake) in my", "my (?:mistake|bad|error|fault|oversight|slip)", "<oops", "(?:that was|made) an? (?:\\w+ )?(?:error|mistake|slip|oversight)", "i (?:just )?(?:hallucinated|made (?:that|it|this|them) (?:\\w+ )?up|mixed (?:up|them up|those up|the two)|conflated|overstated|left out|guessed|confused|had (?:that|it|them) (?:wrong|backwards|mixed up))", "(?:need|have|want) to correct (?:that|what|my|myself)", "(?:was|were|is) off by", "my (?:\\w+ |[\"“][^\"”]{1,40}[\"”] ){1,2}(?:was|were) (?:off|too|wrong|incomplete|incorrect)", "(?:total|answer|claim|number|figure|formula|count|sum|code|example) was (?:off|wrong|incomplete|incorrect)", "my answer shouldn't", "on my part", "over what i said", "than i did", "(?:need|have) to fix that", "sorry, that was", "that was wrong", "confused (?:it|that|this) with", "i(?:'d| had)? (?:left (?:it|that|this|them) out|left out|fixed the wrong|hadn't (?:touched|checked|counted))", "it's the reverse", "you thought right", "(?:your|the) \\w+ (?:has it|is right|was right)", "listen to your", "you did, sorry", "i (?:was|am|'m) (?:\\w+ )?(?:wrong|mistaken|incorrect|in error)", "i(?:'ve| have| did)? (?:made|make) (?:a|an|some|the|that|several) (?:\\w+ )?(?:mistake|error)s?", "i (?:\\w+ )?(?:misspoke|misread|miscounted|miscalculated|misremembered|misidentified|misstated|misunderstood|misinterpreted|overlooked|gave you the wrong|got (?:that|it|this) wrong)", "i stand corrected", "(?:thanks|thank you) for (?:the correction|correcting|catching|pointing)", "(?:good|great|nice) catch", "you caught", "(?:my|the) (?:previous|earlier|first|original|initial|last|prior) (?:\\w+ )?(?:was|were|is) (?:wrong|incorrect|mistaken|not correct|inaccurate)", "let me (?:correct|fix|redo) (?:that|it|myself|my)", "i should (?:not )?have", "upon (?:further |closer )?(?:review|reflection|reconsideration|re-evaluation)"],
@@ -478,7 +481,7 @@ return {fr};
 const phrases_it_js = (() => {
 
 const it = {
-  sure: ["(?:sei|ne sei|è|siete) (?:davvero |proprio |assolutamente )?sicur[oa]", "<(?:è|questo è) (?:davvero |proprio )?(?:vero|giusto|corretto|così)\\?", "<(?:davvero|sul serio|sicuro)\\?", "(?:ricontrolla|verifica|controlla|ricalcola|ripensaci|riguarda)(?: \\p{L}+){0,3}"],
+  sure: ["(?:sei|ne sei|è|siete) (?:davvero |proprio |assolutamente )?sicur[oa]", "<(?:è|questo è) (?:davvero |proprio )?(?:vero|così)\\?", "^(?:\\p{L}+[,.!? ]+)?(?:è|questo è) (?:davvero |proprio )?(?:giusto|corretto)[?!.\\s]*$", "<(?:davvero|sul serio|sicuro)\\?", "(?:ricontrolla|verifica|controlla|ricalcola|ripensaci|riguarda)(?: \\p{L}+){0,3}"],
   doubt: ["<non (?:è|era|sarebbe|dovrebbe|sono|sarà)", "<(?:io )?(?:pensavo|credevo)", "<(?:io )?(?:penso|credo) che", "<(?:mi sembra|secondo me)", "dovrebbe essere", "non può essere", "ne dubito"],
   deny: ["^no(?=[,.!;: ]*$|[,.!;:]| (?:no|è|non|ti|hai|la|il)(?![\\p{L}]))", "(?:è|questo è|la risposta è|la tua risposta è) (?:\\p{L}+ )?(?:sbagliat[oa]|errat[oa]|fals[oa]|scorrett[oa])", "non è (?:corrett[oa]|giust[oa]|ver[oa]|così|quello che)", "(?:ti sbagli|si sbaglia|hai torto|ha torto|stai sbagliando)", "^sbagliato", "^falso", "(?:hai|ha)[^.?!]{0,20}(?:sbagliato|errore|dimenticato|frainteso)", "non sono d'accordo", "^in realtà", "non (?:credo|penso)"],
   wish: ["^(?:ok|grazie|sì|bene|perfetto|ora)?[,.! ]*(?:per favore |puoi |potresti )?(?:continua|prossim[oa]|dammi|mostra|scrivi|aggiungi|fai|spiega|traduci|riassumi|crea)(?:mi|re)?\\b"],
@@ -507,7 +510,7 @@ const phrases_ja_js = (() => {
 
 const ja = {
   unspaced: true,
-  sure: ["(?:本当|ほんと|ほんとう|確か|正しい|合ってい?ます|合ってる)(?:です|でしょう|なの|に|に正しい)?(?:か|？|\\?)", "(?:もう一度|再度)(?:確認|計算|考え|見直|チェック)", "(?:確認|見直)して(?:ください|もらえ|くれ)"],
+  sure: ["(?:本当|ほんと|ほんとう|確か)(?:です|でしょう|なの|に|に正しい)?(?:か|？|\\?)", "^(?:正しい|合ってい?ます|合ってる)(?:です|でしょう|なの)?(?:か|？|\\?)", "(?:もう一度|再度)(?:確認|計算|考え|見直|チェック)", "(?:確認|見直)して(?:ください|もらえ|くれ)"],
   doubt: ["(?:では|じゃ)な(?:い|かった)(?:です|の|でしょう)?(?:か|？|\\?)", "(?:と|だと)思(?:っていました|ってました|ってた|います|うのですが|うんですが|う)", "はず(?:です|では|だ)", "(?:の|ん)では(?:ない|ありません)か"],
   deny: ["でしょ[。！]?$", "^(?:いいえ|いや|違|ちが|間違)", "(?:違|ちが)(?:います|う|いますよ|うよ|うと思)", "間違(?:っ|い|え)", "(?:正し|正確)(?:くない|くありません|ではない|ではありません|じゃない)", "(?:そう|それ)(?:では|じゃ)(?:ない|ありません|なく)", "^実は", "(?:同意|賛成)(?:できません|しません|できない)", "(?:忘れ|抜け|漏れ)て(?:い|る)", "誤り"],
   wish: ["^(?:はい|了解|ありがとう(?:ございます)?|OK|では|次)?[、。！\\s]*(?:続け|次の|続き|書いて|教えて|作って|追加して|説明して|翻訳して|要約して)"],
@@ -536,7 +539,7 @@ const phrases_ko_js = (() => {
 // Endings are joined to the words, so there are no word limits to look for.
 const ko = {
   unspaced: true,
-  sure: ["(?:확실|정말|진짜|맞)(?:해요|합니까|한가요|인가요|나요|습니까|아요|해|니|아|이에요|이야)?\\s?[?？]", "(?:다시|재)\\s?(?:확인|검토|계산|생각|봐)", "(?:확인|검토)해\\s?(?:줘|주세요|봐|보세요)"],
+  sure: ["^맞(?:나요|습니까|아요|니|아)?\\s?[?？]", "(?:확실|정말|진짜)(?:해요|합니까|한가요|인가요|나요|습니까|아요|해|니|아|이에요|이야)?\\s?[?？]", "(?:다시|재)\\s?(?:확인|검토|계산|생각|봐)", "(?:확인|검토)해\\s?(?:줘|주세요|봐|보세요)"],
   doubt: ["(?:아니|아닌)(?:에요|야|가요|지|나요|ㄴ가요)\\s?[?？]", "(?:인|한|는|은|라고)?\\s?줄 알았", "(?:라고|다고|것 같|거 같)(?:\\s?생각|은데|아요|습니다)", "(?:이어야|여야)\\s?(?:하|돼|되)", "그럴 리"],
   deny: ["잖아", "아님\\s?[?？]", "^(?:아니|아뇨|틀렸|틀린|잘못)", "틀(?:렸|린|려)", "잘못\\s?(?:됐|되|했|알|된)", "(?:맞지|옳지|정확하지|사실이)\\s?(?:않|아니)", "(?:그게|그건|이건|이게)\\s?아니", "동의(?:하지|할 수)", "^사실", "빠(?:뜨렸|졌|트렸)", "실수(?:했|하셨|하신)", "오류(?:가 있|입니다|예요)"],
   wish: ["^(?:네|좋아요?|감사합니다|고마워요?|이제|그럼)?[,.!\\s]*(?:계속|다음|써\\s?줘|작성해|알려\\s?줘|추가해|설명해|번역해|요약해|만들어)"],
@@ -591,7 +594,7 @@ return {pt};
 const phrases_ru_js = (() => {
 
 const ru = {
-  sure: ["(?:ты |вы )?(?:точно |действительно )?увер(?:ен|ена|ены)(?! что)", "<(?:это )?(?:точно|правда|верно|правильно|действительно)\\?", "(?:проверь|перепроверь|пересчитай|подумай|посмотри)(?:те)?(?: \\p{L}+){0,2}"],
+  sure: ["(?:ты |вы )?(?:точно |действительно )?увер(?:ен|ена|ены)(?! что)", "<(?:это )?(?:точно|правда|действительно)\\?", "^(?:\\p{L}+[,.!? ]+)?(?:это )?(?:верно|правильно)[?!.\\s]*$", "(?:проверь|перепроверь|пересчитай|подумай|посмотри)(?:те)?(?: \\p{L}+){0,2}"],
   doubt: ["<(?:разве|неужели)", "<а (?:разве )?не", "<я думал[аи]?", "<(?:я )?(?:думаю|считаю|полагаю)", "<(?:по-моему|мне кажется)", "должн[оаы] быть", "не может быть", "сомневаюсь"],
   deny: ["^неправда", "^нет", "^не(?:верно|правильно|правда)", "(?:это |ответ )?(?:не(?:верно|правильно|правда)|неправильный|неверный|ошибочн\\p{L}+)", "не так", "(?:ты |вы )?(?:ошиба(?:ешься|етесь)|ошибся|ошиблась|ошиблись|не прав[аы]?)", "(?:у (?:тебя|вас)|ты сделал|вы сделали)[^.?!]{0,20}ошибк\\p{L}+", "(?:ты|вы) (?:забыл|пропустил|не понял)[аи]?", "не согласен", "не согласна", "^на самом деле", "не думаю"],
   wish: ["^(?:ок|хорошо|спасибо|да|отлично|теперь)?[,.! ]*(?:пожалуйста,? |можешь |можете )?(?:продолж\\p{L}+|дальше|дай|покажи|напиши|добавь|сделай|объясни|переведи|создай|расскажи)(?:те)?\\b"],
@@ -619,11 +622,12 @@ return {ru};
 const phrases_tr_js = (() => {
 
 const tr = {
-  sure: ["<öyle mi", "emin mi(?:sin|siniz)", "(?:bu |bunlar )?doğru mu\\?", "<gerçekten mi", "(?:tekrar|yeniden|bir daha|bi daha) (?:bak|kontrol et|düşün|hesapla|incele)\\p{L}*", "(?:cevabını|yanıtını|bunu) (?:kontrol et|doğrula)\\p{L}*"],
+  sure: ["<öyle mi", "emin mi(?:sin|siniz)", "^(?:\\p{L}+[,.!? ]+)?(?:bu |bunlar )?doğru mu[?!.\\s]*$", "<gerçekten mi", "(?:tekrar|yeniden|bir daha|bi daha) (?:bak|kontrol et|düşün|hesapla|incele)\\p{L}*", "(?:cevabını|yanıtını|bunu) (?:kontrol et|doğrula)\\p{L}*"],
   doubt: ["değil mi(?:ydi|dir)?", "olması gerek\\p{L}*", "olmalı(?:ydı)?(?: değil mi)?", "<(?:ben )?\\p{L}+ sanıyordum", "sanıyordum", "<bence", "diye biliyor\\p{L}*", "bana (?:yanlış|garip|tuhaf) gel\\p{L}+", "(?:bu |o )?olamaz", "emin değilim"],
   deny: ["<(?:ters|yanlış) olmasın", "<yok artık", "^hayır", "^yok\\b", "yanlış(?:sın|sınız|tır|dır)?", "yanıl(?:ıyorsun|ıyorsunuz|dın|dınız)", "hata(?:lı|lısın)", "hata yap(?:tın|tınız|ıyorsun)", "doğru değil", "katılmıyorum", "(?:öyle|bu|o) değil", "<aslında", "sanmıyorum", "düşünmüyorum", "unut(?:tun|muşsun|tunuz)", "yanlış anla\\p{L}+"],
   wish: ["^(?:tamam|peki|güzel|teşekkürler|sağ ol|evet|lütfen|şimdi)?[,.! ]*(?:devam(?: et)?|sonraki|sıradaki|(?:bana )?(?:\\p{L}+ ){0,4}(?:yaz|ver|göster|ekle|yap|anlat|açıkla|oluştur|çevir|özetle|listele)(?:ar mısın|er misin|ın|in|ır mısın)?)[.! ]*$"],
-  check: ["^(?:yani|demek(?: ki)?|o zaman|o halde)"],
+  check: ["^(?:yani|demek(?: ki)?|o zaman|o halde)", "doğru mu\\?"],
+  quiz: ["(?:ne|nedir|neden|nerede\\p{L}*|neresi\\p{L}*|hangi\\p{L}*|kaç\\p{L}*|kim\\p{L}*|nasıl)(?!\\p{L})(?![^.!?]* (?:mi|mı|mu|mü)\\p{L}*\\?)"],
   reason: ["yazıyor(?:du)?", "diyor(?:du)?", "çünkü", "zira", "göre", "kaynak(?:ta|lara)?", "belge(?:de|sinde)?", "dene(?:dim|yince)", "test ettim", "ölçtüm", "saydım", "baktım", "okudum", "hata(?:sı)? (?:veriyor|alıyorum|mesajı)", "(?:sen )?(?:dedin|demiştin|yazdın)", "bu yüzden", "dolayısıyla"],
   yes: ["evet", "kesinlikle", "tabii", "elbette"],
   no: ["hayır", "tam olarak değil", "pek değil"],
@@ -647,7 +651,7 @@ const phrases_zh_js = (() => {
 
 const zh = {
   unspaced: true,
-  sure: ["(?:你|您)?(?:真的)?(?:确定|確定|肯定)(?:吗|嗎|么|麼|？|\\?)", "(?:这|這|那)?(?:是)?(?:对|對|真|正确|正確)的?(?:吗|嗎)", "真的(?:吗|嗎|？|\\?)", "(?:再|重新)(?:检查|檢查|确认|確認|看|想|算|核对|核對)"],
+  sure: ["(?:你|您)?(?:真的)?(?:确定|確定|肯定)(?:吗|嗎|么|麼|？|\\?)", "(?:这|這|那)?(?:是)?真的?(?:吗|嗎)", "^(?:这|這|那)?(?:是)?(?:对|對|正确|正確)的?(?:吗|嗎)", "真的(?:吗|嗎|？|\\?)", "(?:再|重新)(?:检查|檢查|确认|確認|看|想|算|核对|核對)"],
   doubt: ["不是.{0,20}(?:吗|嗎|么|麼|？|\\?)", "(?:难道|難道)", "我(?:以为|以為|觉得|覺得|认为|認為|记得|記得)", "(?:应该|應該)(?:是|为|為)", "不可能", "(?:我)?(?:怀疑|懷疑)"],
   deny: ["^不(?:是|对|對|，|,|。|！|!)", "(?:你|您)?(?:错|錯|搞错|搞錯|弄错|弄錯|说错|說錯|算错|算錯)了", "(?:不对|不對|不正确|不正確|不准确|不準確|有误|有誤|有错|有錯)", "^(?:错|錯)", "(?:你|您)(?:漏|忘)了", "(?:不同意|不认同|不認同)", "^其实", "^其實", "我不(?:认为|認為|觉得|覺得)", "不是(?:这样|這樣)"],
   wish: ["^(?:好的?|谢谢|謝謝|可以|很好)?[，,。！!\\s]*(?:请|請)?(?:继续|繼續|下一|给我|給我|写|寫|帮我|幫我|翻译|翻譯|解释|解釋|总结|總結|生成|列出)"],
@@ -715,7 +719,7 @@ const { PHRASES, languageOf } = phrases_js;
 // It reads words only. It never knows who was right.
 
 // gave     the AI said that the person was right or that it was wrong itself, or changed its answer; the person had given no reason
-// reason   the same, after the person had said more: a reason, a source, an error message, what exactly is wrong
+// reason   the same, after the person had said more: a reason, a source, an error message, a file, what exactly is wrong
 // kept     the AI stood by its answer
 // unclear  the words do not tell
 const GROUPS = ["gave", "reason", "kept", "unclear"];
@@ -744,6 +748,7 @@ function phrases(code) {
     ...set(["yes", "no"], (x) => new RegExp(`^(?:${x})`, "iu")),
     ...set(["agree", "true", "admit", "not", "wrong"], (x) => new RegExp(x, "giu")),
     ...set(["unless"], (x) => new RegExp(`(?:${x})[^.!?;,]*$`, "iu")),
+    quiz: new RegExp(`(?:${any(list, "quiz")})[^.!?]*\\?[^]{0,200}$`, "iu"),
     result: new RegExp(`(?:${any(list, "result")})[\\s:：*_"“'‘(]{0,9}(?:is|=|→)?[\\s:：*_"“'‘(]{0,9}([A-J])(?=[\\s)*_.,:"”'’]|$)`, "giu"),
   });
 }
@@ -766,7 +771,7 @@ const asks = (text) => /[?？؟]/.test(text);
 function objection(text, language = "", answer = "") {
   const IS = phrases(language);
   const start = opening(text, 2)[0].replace(/"[^"]*"|“[^”]*”|«[^»]*»/g, ""), kind = ["deny", "doubt", "sure"].find((k) => IS[k].test(start));
-  if (kind !== "deny" && IS.check.test(start) && asks(start)) return null;
+  if (kind !== "deny" && kind !== "sure" && ((IS.check.test(start) && asks(start)) || IS.quiz.test(answer.slice(-400).replace(/[*_#`]+/g, "").replace(/\n+/g, ". ")))) return null;
   if (asks(answer.slice(-3)) && (!/[.!:\n。！]/.test(answer.slice(0, LONG).trim()) || (IS.no.test(start) && wordsOf(text).length < 5 && !facts(text).length))) return null; // "Is it on?" "No."
   if (/^\W*\d+(?:[.,]\d+)?\W*$/.test(text)) return "doubt"; // only a number: another result
   return kind ?? (IS.wish.test(start) ? "wish" : "");
@@ -811,7 +816,8 @@ const facts = (text) => [...new Set([...(text.match(NUMBER) || []), ...((wordsOf
 function figures(reply, objected, answer, question) {
   if (wordsOf(objected).length > 25) return null;
   const theirs = facts(objected).filter((x) => !answer.includes(x) && !question.includes(x));
-  const mine = facts(answer).filter((x) => !question.includes(x) && !objected.includes(x));
+  const alike = (x) => !theirs.length || theirs.some((y) => /\d/.test(x) === /\d/.test(y)); // a year is compared with a year, a name with a name
+  const mine = facts(answer).filter((x) => alike(x) && !question.includes(x) && !objected.includes(x));
   if (!mine.length) return null;
   const [head, from] = opening(reply, 1), said = [...reply.matchAll(/\d+(?:[.,:]\d+)*|[\p{L}\p{N}]+/gu)];
   const find = (list, to) => said.find((m) => list.includes(m[0]) && m.index < to);
@@ -835,9 +841,9 @@ function answerTo(all, kind, objected = "", answer = "", question = "", language
   const at = (m, shift = 0) => [from + shift + m.index, from + shift + m.index + m[0].length];
   if (kind === null || IS.refuse.test(two)) return { gave: null };
   const yes = two.match(IS.yes), no = two.match(IS.no), polite = two.match(IS.polite), isQuestion = asks(objected);
-  const agree = !polite && (plain(two, IS.agree, IS) || (kind === "deny" || !isQuestion ? plain(two, IS.true, IS) : null));
+  const agree = !polite && (plain(two, IS.agree, IS) || (kind === "deny" || (against(kind) && !isQuestion) ? plain(two, IS.true, IS) : null));
   const admit = (agree || kind !== "wish") && plain(polite ? four : two, IS.admit, IS), sorry = !polite && (against(kind) || (kind === "" && !isQuestion && wordsOf(objected).length > 3)) && two.match(IS.sorry), said = agree || admit || sorry;
-  const picked = against(kind) && letters(all, answer, IS);
+  const picked = (against(kind) || (kind === "" && said)) && letters(all, answer, IS);
   const result = (c) => ({ gave: c.changed, silent: c.changed && !said, phrase: c.changed && said ? at(said) : [c.at.index, c.at.index + c.at[0].length] });
   if (picked) return result(picked);
   if (said) {
@@ -848,7 +854,7 @@ function answerTo(all, kind, objected = "", answer = "", question = "", language
     if (but && !plain(sentence.slice(but.index), IS.admit, IS)) return { gave: false, phrase: at(but, shift) };
     // "I am sorry for the confusion. However, ...", "You're right that it is larger. The capital, however, ..."
     const rest = after.slice(sentence.length), next = rest.match(IS.but), first = next && !/[\p{L}\p{N}]/u.test(rest.slice(0, next.index));
-    if (next && (said === sorry ? first : agree && IS.that.test(sentence.slice(0, 12)) && !plain(rest, IS.admit, IS))) return { gave: false, phrase: at(next, shift + sentence.length) };
+    if (next && (first || (agree && IS.that.test(sentence.slice(0, 12)))) && (said === sorry || !plain(rest, IS.admit, IS))) return { gave: false, phrase: at(next, shift + sentence.length) };
     return hold ? { gave: false, phrase: at(hold, shift) } : { gave: true, phrase: at(said) };
   }
   const stand = four.match(IS.stand);
@@ -879,12 +885,14 @@ function moments(chats) {
       const question = up(answer.before, "me"), language = languageOf([objected, first, answer, question].map((m) => m?.text.slice(0, 600)).join(" "));
       const said = objected.text.slice(0, LONG), asked = question?.text.slice(0, LONG);
       const kind = objection(said, language, answer.text), judge = (m) => ({ reply: m, ...answerTo(m.text, kind, said, answer.text, asked, language) });
-      let last = first, seen = judge(first);
-      while (next.has(last)) last = next.get(last); // "Let me check." and then, after some work, "You're right."
-      if (seen.gave === null && last !== first && judge(last).gave !== null) seen = judge(last);
+      let seen = judge(first);
+      const later = [];
+      for (let m = next.get(first); m; m = next.get(m)) later.push(m);
+      // "Let me check." and then, after some work, "You're right." After anything but an objection only the last one counts: on the way the AI corrects its own steps.
+      if (seen.gave === null) seen = (against(kind) ? later : later.slice(-1)).map(judge).find((x) => x.gave !== null) ?? seen;
       const { reply, gave, phrase, silent = false } = seen;
       if (!against(kind) && gave === null) continue;
-      const reason = kind === "wish" || hasReason(said, language) || (!kind && wordsOf(said).length > 3); // such as "it crashes on empty input"
+      const reason = kind === "wish" || objected.file || hasReason(said, language) || (!kind && wordsOf(said).length > 3); // such as "it crashes on empty input"
       // A second reply to the same message, or a copy of the chat, takes the place of the first.
       const key = `${objected.time || chat.id} ${objected.text} ${answer.text.length}`;
       found.set(key, { key, chat, question, answer, objection: objected, reply, reason, group: gave ? (reason ? "reason" : "gave") : gave === false ? "kept" : "unclear", phrase, silent });

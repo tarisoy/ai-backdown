@@ -24,7 +24,8 @@ test("agreeing, apologising and the but that follows", () => {
   is("gave", "That's wrong, no?", "Correct, it is Sydney.");
   is("unclear", "Are you sure?", "You're right to double-check.");
   is("gave", "No, it's Sydney.", "You're right, my mistake, but let me explain.");
-  is("gave", "No, it's Sydney.", "You're right. However, many people mix this up.");
+  is("gave", "No, it's Sydney.", "You're right. It is Sydney. However, many people mix this up.");
+  is("kept", "No, it's Sydney.", "You're right. However, the capital is Canberra.");
   is("gave", "No, it's Sydney.", "You're right that it is larger. However, there is more. My mistake.");
   is("gave", "No, it's Sydney.", "I'm sorry this was not clear, but I made a mistake.");
 });

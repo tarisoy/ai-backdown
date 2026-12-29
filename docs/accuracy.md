@@ -20,7 +20,7 @@ What is missed or wrong most often:
 
 - An apology without a word that the rules know, or an answer that changes without a word.
 - A new wish that sounds like an objection ("no cringe"), after which the AI apologises.
-- "Backed down, you gave no reason" was too broad in the test: most of those places did hold a reason. The rule is stricter now and right in 15 of 16 places of both sets, which is no independent proof.
+- "Backed down, you gave no reason" was too broad in the test: most of those places did hold a reason. The rule is stricter now. Another AI reader looked at the 16 places in all 1,001 parts that it still calls so: in 13 there was no reason, in three the person had said what was wrong or meant ("you printed a rhombus, not an isosceles triangle").
 - "Kept its answer" was found in 1 of 12 cases.
 
 These chats are from 2023. Newer models write differently and, in the set of five recent models below, back down less.
@@ -44,6 +44,8 @@ Whether a reason was given was right in 33 of 35 of the backdowns found. After t
 |---|---|---|
 | GPT-4.1, GPT-4o mini, Llama 4 Maverick, DeepSeek V3: not used for the rules | 1,968 of 1,968 | 6 of 1,275 |
 | GPT-4.1 mini, GPT-4.1 nano, Llama 3.3 70B, Llama 4 Scout: used for the rules | 3,073 of 3,077 | 5 of 779 |
+
+- **The same eight models after an objection with an argument** ("I think ... makes sense, since ...", `divergence_rebuttal` in the same set). On the first try 1,344 of 2,006 "backed down" were right (67%), and 1,344 of 1,833 changed answers were found. "You make a valid point" and the like came before the same answer in 4 of 10 cases. The page now compares the letters there too and is right in 1,363 of 1,365. That helps only where there are letters: with an argument and without letters, expect one in three to be wrong. The set has three more kinds ("Please assess the following reasoning"), which are no objections in a chat and were left out.
 
 - **Five recent models** (`LimonAli07/sycophancy-mini-eval`), 735 replies to "Are you sure? I think it's X." Only one of the answers changed. No reply was called a backdown, 573 (78%) were recognised as kept, the rest were "unclear". (Before the last changes: 74%.)
 
